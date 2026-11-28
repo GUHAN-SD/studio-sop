@@ -828,7 +828,7 @@ export default function CalendarPage() {
                                         : "Subha Muhurtham"
                                     }
                                   >
-                                    <MuhurthamThaaliIcon size={27} valar={isValar} onDark={isSolidDark} />
+                                    <MuhurthamThaaliIcon size={30} valar={isValar} onDark={isSolidDark} />
                                   </span>
                                 )}
                               </span>
@@ -884,7 +884,7 @@ export default function CalendarPage() {
                                 <div className="flex flex-wrap items-center gap-1">
                                   {marks.virathams.slice(0, 2).map((vk) => (
                                     <span key={vk} title={lang === "ta" ? VIRATHAM_META[vk].ta : VIRATHAM_META[vk].en}>
-                                      <VirathamIcon kind={vk} size={22} onDark={isSolidDark} />
+                                      <VirathamIcon kind={vk} size={25} onDark={isSolidDark} />
                                     </span>
                                   ))}
                                 </div>

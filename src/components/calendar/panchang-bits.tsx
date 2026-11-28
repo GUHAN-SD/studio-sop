@@ -256,10 +256,10 @@ export function PanchangToolbar({ pg, lang }: { pg: Panchang; lang: Lang }) {
         </li>
         <li className="inline-flex items-center gap-1.5">{sw("#FFEDD5", "#EA580C")}{lang === "ta" ? "விடுமுறை / பண்டிகை" : "Leave / Festival"}</li>
         <li className="inline-flex items-center gap-1.5">{sw("#43A047", "#2E7D32")}{lang === "ta" ? "இன்று" : "Today"}</li>
-        <li className="inline-flex items-center gap-1.5">{sw("#FFFBEB", "#F4C430")}<MuhurthamThaaliIcon size={22} valar />{t.muhurtham}</li>
+        <li className="inline-flex items-center gap-1.5">{sw("#FFFBEB", "#F4C430")}<MuhurthamThaaliIcon size={25} valar />{t.muhurtham}</li>
         <li className="inline-flex items-center gap-1.5">{sw("#EEF2FF", "#6366F1")}{lang === "ta" ? "ஷூட் புக்கிங்" : "Booked Shoot"}</li>
-        <li className="inline-flex items-center gap-1.5"><NewMoon size={14} />{t.amavasai}</li>
-        <li className="inline-flex items-center gap-1.5"><FullMoon size={14} />{t.pournami}</li>
+        <li className="inline-flex items-center gap-1.5"><NewMoon size={16} />{t.amavasai}</li>
+        <li className="inline-flex items-center gap-1.5"><FullMoon size={16} />{t.pournami}</li>
       </ul>
     </div>
   );
@@ -344,7 +344,7 @@ export function MonthlyTamilSummaryCards({
           {virathaRows.map((row) => (
             <div key={row.key} className="grid grid-cols-[36px_1fr_auto] items-center gap-3 py-2.5 text-[13px]">
               <div className="flex items-center justify-center">
-                <VirathamIcon kind={row.key} size={26} />
+                <VirathamIcon kind={row.key} size={29} />
               </div>
               <div className="font-extrabold text-slate-900">
                 {ta ? VIRATHAM_META[row.key].ta : VIRATHAM_META[row.key].en}
@@ -374,7 +374,7 @@ export function MonthlyTamilSummaryCards({
           className="flex items-center justify-center gap-2 px-5 py-3 text-[15px] font-extrabold tracking-wide text-white"
           style={{ background: "linear-gradient(135deg, var(--omni-accent-strong, #6D28D9), var(--omni-btn-bg, #111318))" }}
         >
-          <MuhurthamThaaliIcon size={24} onDark />
+          <MuhurthamThaaliIcon size={27} onDark />
           <span>
             {ta ? "சுபமுகூர்த்த தினங்கள்" : "Subha Muhurtham Days"}
             {hasMuhurthamList(year) ? "" : ` (${ta ? "தோராயம்" : "approx."})`}
@@ -394,7 +394,7 @@ export function MonthlyTamilSummaryCards({
                   className="flex items-center justify-between gap-2 py-2.5 text-left text-[13px] transition hover:bg-amber-50/60"
                 >
                   <span className="flex items-center gap-2 font-extrabold text-slate-900">
-                    <MuhurthamThaaliIcon size={20} valar={isValar} />
+                    <MuhurthamThaaliIcon size={23} valar={isValar} />
                     <span>{fmtDayWithWeekday(d, lang)}</span>
                   </span>
                   <span className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-600">
