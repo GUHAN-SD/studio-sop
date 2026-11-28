@@ -510,9 +510,6 @@ export function PanchangDayPanel({ date, lang, pg, owner, onToggleOwner }: { dat
         </Row>
       )}
       {marks.sunday && !marks.gov && <Row icon={<Flag size={15} />} label={t.sundayRow} tone={TONE.sunday.text}>{""}</Row>}
-
-      {marks.vastu && <Row icon={<House size={15} />} label={t.vastu} tone={TONE.suggested.text}>{marks.vastu}</Row>}
-      {marks.kari && <Row icon={<Ban size={15} />} label={t.kari} tone={TONE.gov.text}>{""}</Row>}
       <Row icon={<PartyPopper size={15} />} label={t.festivals} tone={TONE.festival.text}>
         {marks.fests.length ? marks.fests.map((f) => festLabel(f, lang)).join(" · ") : t.none}
       </Row>
@@ -554,6 +551,79 @@ export function PanchangDayPanel({ date, lang, pg, owner, onToggleOwner }: { dat
   );
 }
 
+/* ------------------------------ month picker (matches YearPicker glass pill) ------------------------------ */
+export function MonthPicker({
+  value,
+  months,
+  onChange,
+  label,
+}: {
+  value: number;
+  months: string[];
+  onChange: (m: number) => void;
+  label: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const box = React.useRef<HTMLSpanElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", down);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+
+  return (
+    <span ref={box} className="relative inline-block">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 text-[18px] font-black tracking-tight text-white transition hover:bg-white/25 focus-visible:outline focus-visible:outline-2"
+      >
+        <span>{months[value]}</span>
+        <span aria-hidden className="text-[11px] opacity-85">▾</span>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-10 z-40 w-44 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 shadow-xl">
+          <div role="listbox" aria-label={label} className="max-h-[260px] overflow-y-auto">
+            {months.map((m, i) => (
+              <button
+                key={m}
+                type="button"
+                role="option"
+                aria-selected={i === value}
+                onClick={() => {
+                  onChange(i);
+                  setOpen(false);
+                }}
+                className={cn(
+                  "block w-full px-3.5 py-2 text-left text-[13.5px] font-bold transition",
+                  i === value
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                )}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </span>
+  );
+}
+
 /* ------------------------------ year picker: short list, scrolls for the rest ------------------------------ */
 export function YearPicker({ value, onChange, label, min = 2000, max = 2100 }: { value: number; onChange: (y: number) => void; label: string; min?: number; max?: number }) {
   const [open, setOpen] = React.useState(false);
@@ -575,9 +645,10 @@ export function YearPicker({ value, onChange, label, min = 2000, max = 2100 }: {
     <span ref={box} className="relative inline-block">
       <button
         type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="h-8 rounded-xl bg-white/15 px-2.5 text-[18px] font-black text-white transition hover:bg-white/25 focus-visible:outline focus-visible:outline-2"
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 text-[18px] font-black tracking-tight text-white transition hover:bg-white/25 focus-visible:outline focus-visible:outline-2"
       >
-        {value} <span aria-hidden className="ml-0.5 text-[11px]">▾</span>
+        <span>{value}</span>
+        <span aria-hidden className="text-[11px] opacity-85">▾</span>
       </button>
       {open && (
         <div className="absolute left-0 top-10 z-30 w-full min-w-[88px] overflow-hidden rounded-xl border border-[#E7D6C1] bg-white shadow-lg">

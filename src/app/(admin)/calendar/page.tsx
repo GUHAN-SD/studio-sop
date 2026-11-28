@@ -32,7 +32,7 @@ import { useLang } from "@/lib/lang";
 import { LangToggle } from "@/components/lang-toggle";
 import { monthLong, weekHeaders } from "@/lib/format";
 import { tamilDay, tamilDateLabel, TAMIL_MONTHS, TAMIL_MONTHS_EN } from "@/lib/tamil-calendar";
-import { DayIcons, MonthlyTamilSummaryCards, MuhurthamThaaliIcon, PanchangDayPanel, PanchangToolbar, TONE, VIRATHAM_META, VirathamIcon, YearPicker, tr, usePanchang } from "@/components/calendar/panchang-bits";
+import { DayIcons, MonthPicker, MonthlyTamilSummaryCards, MuhurthamThaaliIcon, PanchangDayPanel, PanchangToolbar, TONE, VIRATHAM_META, VirathamIcon, YearPicker, tr, usePanchang } from "@/components/calendar/panchang-bits";
 import { STRONG_SCORE, eventOf, festLabel, hasMuhurthamList, holidayKind } from "@/lib/panchang";
 import {
   Badge,
@@ -658,24 +658,17 @@ export default function CalendarPage() {
                     {view === "month" ? (
                       <div className="flex flex-col items-center text-center">
                         <div className="flex flex-wrap items-center justify-center gap-2">
-                          <select
-                            aria-label={lang === "ta" ? "மாதம்" : "Month"}
+                          <MonthPicker
+                            label={lang === "ta" ? "மாதம்" : "Month"}
                             value={month}
-                            onChange={(e) => {
-                              const c = iso(new Date(Date.UTC(yr, Number(e.target.value), 1)));
+                            months={Array.from({ length: 12 }, (_, i) => monthLong(i))}
+                            onChange={(m) => {
+                              const c = iso(new Date(Date.UTC(yr, m, 1)));
                               setCursor(c);
                               setSel(c);
                             }}
-                            style={{ background: "rgba(255,255,255,0.16)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.22)" }}
-                            className="h-8 cursor-pointer rounded-xl border px-2.5 text-[18px] font-black tracking-tight text-white outline-none hover:bg-white/25 [&>option]:bg-white [&>option]:text-slate-900"
-                          >
-                            {Array.from({ length: 12 }, (_, i) => (
-                              <option key={i} value={i}>
-                                {monthLong(i)}
-                              </option>
-                            ))}
-                          </select>
-                          <span className="text-[18px] font-black opacity-85">-</span>
+                          />
+                          <span className="text-[18px] font-black text-white/75">–</span>
                           <YearPicker
                             label={lang === "ta" ? "ஆண்டு" : "Year"}
                             value={yr}
@@ -686,7 +679,7 @@ export default function CalendarPage() {
                             }}
                           />
                         </div>
-                        <div className="mt-1 text-[14px] font-bold tracking-wide text-white/95">
+                        <div className="mt-1 text-[13.5px] font-bold tracking-wide text-white/90">
                           {tamilMonthPair}
                         </div>
                       </div>
@@ -778,8 +771,6 @@ export default function CalendarPage() {
                         hoverFests.length > 0 ||
                         isMuh ||
                         marks.virathams.length > 0 ||
-                        !!marks.vastu ||
-                        !!marks.kari ||
                         its.length > 0;
 
                       const majorFests = marks.fests.filter(
@@ -1003,18 +994,6 @@ export default function CalendarPage() {
                                       {lang === "ta" ? VIRATHAM_META[vk].ta : VIRATHAM_META[vk].en}
                                     </span>
                                   ))}
-                                </div>
-                              )}
-
-                              {/* Vastu / Kari */}
-                              {marks.vastu && (
-                                <div className="text-[10.5px] font-semibold text-emerald-300">
-                                  {lang === "ta" ? `வாஸ்து நாள்: ${marks.vastu}` : `Vastu Day: ${marks.vastu}`}
-                                </div>
-                              )}
-                              {marks.kari && (
-                                <div className="text-[10.5px] font-semibold text-rose-300">
-                                  {lang === "ta" ? "கரி நாள் (சுபகாரியம் தவிர்க்கவும்)" : "Kari Day (avoid auspicious work)"}
                                 </div>
                               )}
 
