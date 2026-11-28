@@ -216,11 +216,12 @@ export default function CalendarPage() {
     s.crewRoles.find((r) => r.id === id)?.name ?? "Crew";
 
   const first = parse(cursor);
-  const offset = (first.getUTCDay() + 6) % 7;
+  // Sunday-first Tamil calendar grid (Sun = 0, Mon = 1, ..., Sat = 6)
+  const offset = first.getUTCDay();
   const gridStart = addDays(cursor, -offset);
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const month = first.getUTCMonth();
-  const weekStart = addDays(sel, -((parse(sel).getUTCDay() + 6) % 7));
+  const weekStart = addDays(sel, -parse(sel).getUTCDay());
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const pg = usePanchang([...new Set([days[0].slice(0, 4), days[41].slice(0, 4), week[0].slice(0, 4), week[6].slice(0, 4)])].map(Number));
   const upcoming = items
@@ -711,14 +712,17 @@ export default function CalendarPage() {
               <PanchangToolbar pg={pg} lang={lang} />
               {view === "month" ? (
                 <>
-                  {/* Bold Tamil / English Weekday Header Row */}
+                  {/* Bold Tamil / English Weekday Header Row — Sunday First */}
                   <div className="mb-1.5 grid grid-cols-7 border-b border-slate-100 pb-2 text-center text-[14px] font-black tracking-tight">
-                    {(lang === "ta" ? ["தி", "செ", "பு", "வி", "வெ", "ச", "ஞா"] : weekHeaders()).map((d) => (
+                    {(lang === "ta"
+                      ? ["ஞா", "தி", "செ", "பு", "வி", "வெ", "ச"]
+                      : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+                    ).map((d, idx) => (
                       <div
                         key={d}
                         className={cn(
                           "py-1",
-                          d === "Su" || d === "Sun" || d === "ஞா" ? "text-[#DC2626]" : "text-slate-900"
+                          idx === 0 ? "text-[#DC2626]" : "text-slate-900"
                         )}
                       >
                         {d}
@@ -778,13 +782,22 @@ export default function CalendarPage() {
                         !!marks.kari ||
                         its.length > 0;
 
+                      const majorFests = marks.fests.filter(
+                        (f) => f.level === "major" && f.icon !== "eclipse"
+                      );
+                      const boxHolidayLabel = marks.gov
+                        ? festLabel(marks.gov, lang)
+                        : majorFests.length > 0
+                        ? festLabel(majorFests[0], lang)
+                        : null;
+
                       return (
                         <div key={d} className="group relative">
                           <button
                             type="button"
                             onClick={() => setSel(d)}
                             className={cn(
-                              "relative flex w-full min-h-[96px] sm:min-h-[106px] flex-col justify-between overflow-hidden rounded-[12px] border p-1.5 sm:p-2 text-left transition-all",
+                              "relative flex w-full min-h-[100px] sm:min-h-[110px] flex-col justify-between overflow-hidden rounded-[12px] border p-1.5 sm:p-2 text-left transition-all",
                               isToday
                                 ? "border-[#2E7D32] bg-[#43A047] text-white shadow-[0_8px_18px_-8px_rgba(46,125,50,0.65)]"
                                 : isFestOrLeave
@@ -793,8 +806,6 @@ export default function CalendarPage() {
                                 ? "border-[#6366F1] bg-[#EEF2FF] text-slate-900 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.18)] hover:bg-[#E0E7FF]"
                                 : isMuh
                                 ? "border-[#F4C430] bg-[#FFFBEB] text-slate-900 hover:border-[#D97706] hover:bg-[#FEF3C7]/70"
-                                : marks.sunday
-                                ? "border-[#FECDD3] bg-[#FFF1F2] text-slate-900 hover:border-[#FDA4AF]"
                                 : "border-[#E5E7EB] bg-[#F3F4F6] text-slate-900 hover:border-slate-400 hover:bg-white",
                               isSelected &&
                                 (isSolidDark
@@ -802,9 +813,9 @@ export default function CalendarPage() {
                                   : "ring-2 ring-slate-900 ring-offset-1")
                             )}
                           >
-                            {/* Top Row: Muhurtham Thaali Icon (left) + Tamil Date Number (right) */}
+                            {/* Top Row: Exact Muhurtham Thaali Icon (left) + Tamil Date Number (right) */}
                             <div className="flex w-full items-start justify-between gap-1">
-                              <span className="flex h-4.5 items-center">
+                              <span className="flex h-5 items-center">
                                 {isMuh && (
                                   <span
                                     title={
@@ -817,7 +828,7 @@ export default function CalendarPage() {
                                         : "Subha Muhurtham"
                                     }
                                   >
-                                    <MuhurthamThaaliIcon size={25} valar={isValar} onDark={isSolidDark} />
+                                    <MuhurthamThaaliIcon size={27} valar={isValar} onDark={isSolidDark} />
                                   </span>
                                 )}
                               </span>
@@ -832,7 +843,7 @@ export default function CalendarPage() {
                               </span>
                             </div>
 
-                            {/* Center: Large Bold English Date Number (Image 2 signature look) */}
+                            {/* Center: Large Bold English Date Number */}
                             <div className="my-0.5 flex w-full items-center justify-center">
                               <span
                                 className={cn(
@@ -850,13 +861,30 @@ export default function CalendarPage() {
                               </span>
                             </div>
 
-                            {/* Bottom Row: Viratha / Moon Icons (left) + Shoot / Holiday Badges */}
+                            {/* Holiday / Festival Name directly inside the box */}
+                            {boxHolidayLabel && (
+                              <div
+                                title={boxHolidayLabel}
+                                className={cn(
+                                  "w-full truncate rounded px-1 py-0.5 text-center text-[9px] font-extrabold leading-tight",
+                                  isSolidDark
+                                    ? "bg-black/20 text-white"
+                                    : isGov
+                                    ? "bg-red-50 text-[#DC2626]"
+                                    : "bg-amber-200/70 text-[#9A3412]"
+                                )}
+                              >
+                                {boxHolidayLabel}
+                              </div>
+                            )}
+
+                            {/* Bottom Row: Exact Viratha / Moon Icons (left) + Shoot Badges */}
                             <div className="w-full space-y-1">
-                              <div className="flex min-h-[16px] items-center justify-between gap-1">
+                              <div className="flex min-h-[20px] items-center justify-between gap-1">
                                 <div className="flex flex-wrap items-center gap-1">
                                   {marks.virathams.slice(0, 2).map((vk) => (
                                     <span key={vk} title={lang === "ta" ? VIRATHAM_META[vk].ta : VIRATHAM_META[vk].en}>
-                                      <VirathamIcon kind={vk} size={19} onDark={isSolidDark} />
+                                      <VirathamIcon kind={vk} size={22} onDark={isSolidDark} />
                                     </span>
                                   ))}
                                 </div>

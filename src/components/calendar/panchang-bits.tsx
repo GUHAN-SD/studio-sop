@@ -23,40 +23,23 @@ export const TONE = {
   owner: "#B45309", eclipse: "#7A3E9D", pournami: "#111827", amavasai: "#111827",
 };
 
-/* ------------------------------ custom Tamil calendar SVG icons ------------------------------ */
-/** Professional metallic-gold Tamil wedding Thaali / Mangalsutra icon (matches Image 2 top-left muhurtham mark). */
-export function MuhurthamThaaliIcon({ size = 24, valar = false, onDark = false }: { size?: number; valar?: boolean; onDark?: boolean }) {
-  const uid = React.useId().replace(/:/g, "");
-  const gradId = `thaali-g-${uid}`;
-  const hiId = `thaali-h-${uid}`;
-  const cordStroke = onDark ? "#FEF08A" : valar ? "#B45309" : "#CA8A04";
+/* ------------------------------ custom Tamil calendar icons (exact cropped assets) ------------------------------ */
+/** Exact golden Tamil wedding Thaali icon from the user's uploaded Tamil calendar image. */
+export function MuhurthamThaaliIcon({ size = 26, valar = false, onDark = false }: { size?: number; valar?: boolean; onDark?: boolean }) {
   return (
-    <svg width={size} height={Math.round(size * 0.72)} viewBox="0 0 32 23" fill="none" aria-hidden>
-      <defs>
-        <linearGradient id={gradId} x1="4" y1="3" x2="28" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={onDark ? "#FFFBEB" : "#FDE68A"} />
-          <stop offset="50%" stopColor={onDark ? "#FDE047" : "#F59E0B"} />
-          <stop offset="100%" stopColor={onDark ? "#F59E0B" : "#B45309"} />
-        </linearGradient>
-        <radialGradient id={hiId} cx="35%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#FFFBEB" />
-          <stop offset="55%" stopColor="#FBBF24" />
-          <stop offset="100%" stopColor="#B45309" />
-        </radialGradient>
-      </defs>
-      {/* Double golden chain arc */}
-      <path d="M2.5 3.5C6.5 14.5 25.5 14.5 29.5 3.5" stroke={cordStroke} strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M2.5 3.5C6.5 14.5 25.5 14.5 29.5 3.5" stroke={`url(#${gradId})`} strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M6.5 6.8C10 13.8 22 13.8 25.5 6.8" stroke={cordStroke} strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
-      {/* Side golden beads (gundu) */}
-      <circle cx="8.2" cy="11.2" r="1.8" fill={`url(#${hiId})`} stroke={cordStroke} strokeWidth="0.7" />
-      <circle cx="11.5" cy="12.7" r="2.2" fill={`url(#${hiId})`} stroke={cordStroke} strokeWidth="0.7" />
-      <circle cx="20.5" cy="12.7" r="2.2" fill={`url(#${hiId})`} stroke={cordStroke} strokeWidth="0.7" />
-      <circle cx="23.8" cy="11.2" r="1.8" fill={`url(#${hiId})`} stroke={cordStroke} strokeWidth="0.7" />
-      {/* Center sculpted Thaali pendant with ruby bindi */}
-      <path d="M16 10.2C18.2 12.2 19.6 14.6 19.6 16.5C19.6 18.7 18 20.4 16 20.4C14 20.4 12.4 18.7 12.4 16.5C12.4 14.6 13.8 12.2 16 10.2Z" fill={`url(#${hiId})`} stroke={cordStroke} strokeWidth="0.95" />
-      <circle cx="16" cy="16.4" r="1.45" fill="#DC2626" stroke="#FEF2F2" strokeWidth="0.45" />
-    </svg>
+    <img
+      src="/calendar-icons/muhurtham.png"
+      alt=""
+      aria-hidden
+      width={size}
+      height={Math.round(size * 0.66)}
+      className={cn(
+        "inline-block shrink-0 select-none object-contain",
+        onDark && "brightness-110 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]",
+        !onDark && valar && "drop-shadow-[0_1px_1px_rgba(180,83,9,0.28)]"
+      )}
+      style={{ width: size, height: Math.round(size * 0.66) }}
+    />
   );
 }
 
@@ -93,144 +76,23 @@ export function NewMoon({ size = 16, light = false }: { size?: number; light?: b
   );
 }
 
-/** Professional shaded vector icons for all 10 Viratha days (matching Image 1 & 2). */
-export function VirathamIcon({ kind, size = 19, onDark = false }: { kind: VirathamKey; size?: number; onDark?: boolean }) {
-  const uid = React.useId().replace(/:/g, "");
+/** Exact Viratha day icons from the user's uploaded Tamil calendar image. */
+export function VirathamIcon({ kind, size = 21, onDark = false }: { kind: VirathamKey; size?: number; onDark?: boolean }) {
   if (kind === "amavasai") return <NewMoon size={size} light={onDark} />;
   if (kind === "pournami") return <FullMoon size={size} />;
-
-  if (kind === "karthigai") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <defs>
-          <linearGradient id={`kr-${uid}`} x1="4" y1="2" x2="20" y2="21" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FEF08A" />
-            <stop offset="50%" stopColor="#FACC15" />
-            <stop offset="100%" stopColor="#D97706" />
-          </linearGradient>
-        </defs>
-        <path d="M12 2.2l2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.4 6.1 20.6l1.2-6.7-4.9-4.7 6.7-.9L12 2.2z" fill={`url(#kr-${uid})`} stroke="#B45309" strokeWidth="1.15" strokeLinejoin="round" />
-        <path d="M12 5.2l1.6 3.5 3.8.5-2.8 2.6.7 3.8L12 13.8" fill="#FFFBEB" opacity="0.35" />
-      </svg>
-    );
-  }
-
-  if (kind === "thiruvonam") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <defs>
-          <linearGradient id={`th-${uid}`} x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FDE047" />
-            <stop offset="55%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#92400E" />
-          </linearGradient>
-        </defs>
-        {/* Sacred temple gopuram with kalasam */}
-        <circle cx="12" cy="3.2" r="1.3" fill="#F59E0B" stroke="#92400E" strokeWidth="0.7" />
-        <path d="M9.5 6.8L12 4.3L14.5 6.8H9.5Z" fill="#FBBF24" stroke="#92400E" strokeWidth="0.8" strokeLinejoin="round" />
-        <rect x="7.5" y="6.8" width="9" height="3.6" rx="0.9" fill={`url(#th-${uid})`} stroke="#78350F" strokeWidth="0.85" />
-        <rect x="5.5" y="10.4" width="13" height="4.4" rx="1" fill={`url(#th-${uid})`} stroke="#78350F" strokeWidth="0.85" />
-        <rect x="3.5" y="14.8" width="17" height="6.2" rx="1.2" fill="#B45309" stroke="#78350F" strokeWidth="0.85" />
-        <path d="M10 21V16.6C10 15.6 10.9 14.9 12 14.9C13.1 14.9 14 15.6 14 16.6V21H10Z" fill="#FEF3C7" />
-        <path d="M12 7.6v2M9.5 11.4v2.2M14.5 11.4v2.2" stroke="#FEF3C7" strokeWidth="0.9" strokeLinecap="round" opacity="0.85" />
-      </svg>
-    );
-  }
-
-  if (kind === "ekadashi") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <defs>
-          <radialGradient id={`ek-${uid}`} cx="38%" cy="32%" r="68%">
-            <stop offset="0%" stopColor="#FEF9C3" />
-            <stop offset="55%" stopColor="#FBBF24" />
-            <stop offset="100%" stopColor="#D97706" />
-          </radialGradient>
-        </defs>
-        {/* Sacred Sudarshana Chakra / Tilak emblem */}
-        <circle cx="12" cy="12" r="9.2" fill={`url(#ek-${uid})`} stroke="#92400E" strokeWidth="1.2" />
-        <circle cx="12" cy="12" r="6.4" fill="#FFFBEB" stroke="#D97706" strokeWidth="0.9" />
-        <path d="M12 4.2v15.6M4.2 12h15.6M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="#B45309" strokeWidth="1.15" strokeLinecap="round" />
-        <circle cx="12" cy="12" r="2.8" fill="#DC2626" stroke="#FEF2F2" strokeWidth="0.7" />
-      </svg>
-    );
-  }
-
-  if (kind === "sashti") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <defs>
-          <linearGradient id={`sh-${uid}`} x1="8" y1="2" x2="16" y2="21" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FEF08A" />
-            <stop offset="50%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#B45309" />
-          </linearGradient>
-        </defs>
-        {/* Sacred Murugan Vel inside soft radiant halo */}
-        <circle cx="12" cy="12" r="9.5" fill="#FFF7ED" stroke="#FDBA74" strokeWidth="1" />
-        <path d="M12 3.2C14.8 6.8 15.8 9.6 12 13.4C8.2 9.6 9.2 6.8 12 3.2Z" fill={`url(#sh-${uid})`} stroke="#92400E" strokeWidth="1" strokeLinejoin="round" />
-        <line x1="12" y1="13.4" x2="12" y2="20.4" stroke="#92400E" strokeWidth="2.1" strokeLinecap="round" />
-        <path d="M8.8 19.2h6.4" stroke="#D97706" strokeWidth="1.6" strokeLinecap="round" />
-        <circle cx="12" cy="8.5" r="1.4" fill="#DC2626" />
-      </svg>
-    );
-  }
-
-  if (kind === "sankatahara" || kind === "chaturthi") {
-    const isSank = kind === "sankatahara";
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <defs>
-          <radialGradient id={`ch-${uid}`} cx="32%" cy="28%" r="72%">
-            <stop offset="0%" stopColor={isSank ? "#FDBA74" : "#FDE68A"} />
-            <stop offset="52%" stopColor={isSank ? "#EA580C" : "#F59E0B"} />
-            <stop offset="100%" stopColor={isSank ? "#9A3412" : "#B45309"} />
-          </radialGradient>
-        </defs>
-        {/* Sacred Ganesha medallion */}
-        <circle cx="12" cy="12" r="9.5" fill={`url(#ch-${uid})`} stroke={isSank ? "#7C2D12" : "#92400E"} strokeWidth="1.2" />
-        <path d="M9 6.5h6l-1.2 2h-3.6L9 6.5z" fill="#FEF3C7" />
-        <path d="M12 8.5c2.2 0 3.7 1.4 3.7 3.2 0 1.3-.7 2.2-1.8 2.7 1 .6 1.4 1.6 1.2 2.7-.2 1.2-1.2 1.9-2.4 1.8-1-.1-1.6-.8-1.5-1.7" stroke="#FFFBEB" strokeWidth="1.9" strokeLinecap="round" fill="none" />
-        <circle cx="10.2" cy="11" r="1" fill="#FFFBEB" />
-      </svg>
-    );
-  }
-
-  if (kind === "shivaratri") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <defs>
-          <linearGradient id={`sv-${uid}`} x1="8" y1="4" x2="16" y2="20" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FBBF24" />
-            <stop offset="55%" stopColor="#B45309" />
-            <stop offset="100%" stopColor="#451A03" />
-          </linearGradient>
-        </defs>
-        {/* Sacred Shivalingam with Tripundra tilak */}
-        <rect x="8.2" y="3.8" width="7.6" height="11.4" rx="3.8" fill={`url(#sv-${uid})`} stroke="#451A03" strokeWidth="1.05" />
-        <path d="M9.8 7.5h4.4M9.8 9.4h4.4M9.8 11.3h4.4" stroke="#FEF3C7" strokeWidth="0.95" strokeLinecap="round" />
-        <circle cx="12" cy="9.4" r="0.8" fill="#EF4444" />
-        <path d="M3.8 16.4C3.8 14.9 6.4 14.3 12 14.3C17.6 14.3 20.2 14.9 20.2 16.4V18.3H3.8V16.4Z" fill="#92400E" stroke="#451A03" strokeWidth="1" />
-        <rect x="6.5" y="18.3" width="11" height="2.6" rx="1.2" fill="#78350F" />
-      </svg>
-    );
-  }
-
-  // pradosham: Sacred Nandi emblem in emerald-gold badge
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <defs>
-        <radialGradient id={`pr-${uid}`} cx="35%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#D1FAE5" />
-          <stop offset="65%" stopColor="#34D399" />
-          <stop offset="100%" stopColor="#059669" />
-        </radialGradient>
-      </defs>
-      <circle cx="12" cy="12" r="9.4" fill={`url(#pr-${uid})`} stroke="#047857" strokeWidth="1.2" />
-      <path d="M7.2 15.8c0-3 2.1-5.4 4.8-5.4s4.8 2.4 4.8 5.4H7.2z" fill="#FFFFFF" stroke="#065F46" strokeWidth="0.9" strokeLinejoin="round" />
-      <path d="M9.2 10.6C8 8.6 8.5 6.8 10.2 6.8M14.8 10.6c1.2-2 .7-3.8-1-3.8" stroke="#064E3B" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-      <circle cx="12" cy="13.2" r="1.25" fill="#DC2626" />
-    </svg>
+    <img
+      src={`/calendar-icons/${kind}.png`}
+      alt=""
+      aria-hidden
+      width={size}
+      height={size}
+      className={cn(
+        "inline-block shrink-0 select-none object-contain",
+        onDark && "drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+      )}
+      style={{ width: size, height: size }}
+    />
   );
 }
 
@@ -394,8 +256,7 @@ export function PanchangToolbar({ pg, lang }: { pg: Panchang; lang: Lang }) {
         </li>
         <li className="inline-flex items-center gap-1.5">{sw("#FFEDD5", "#EA580C")}{lang === "ta" ? "விடுமுறை / பண்டிகை" : "Leave / Festival"}</li>
         <li className="inline-flex items-center gap-1.5">{sw("#43A047", "#2E7D32")}{lang === "ta" ? "இன்று" : "Today"}</li>
-        <li className="inline-flex items-center gap-1.5">{sw("#FFFBEB", "#F4C430")}<MuhurthamThaaliIcon size={19} valar />{t.muhurtham}</li>
-        <li className="inline-flex items-center gap-1.5">{sw("#FFF1F2", "#FECDD3")}{t.legendSunday}</li>
+        <li className="inline-flex items-center gap-1.5">{sw("#FFFBEB", "#F4C430")}<MuhurthamThaaliIcon size={22} valar />{t.muhurtham}</li>
         <li className="inline-flex items-center gap-1.5">{sw("#EEF2FF", "#6366F1")}{lang === "ta" ? "ஷூட் புக்கிங்" : "Booked Shoot"}</li>
         <li className="inline-flex items-center gap-1.5"><NewMoon size={14} />{t.amavasai}</li>
         <li className="inline-flex items-center gap-1.5"><FullMoon size={14} />{t.pournami}</li>
