@@ -1092,7 +1092,7 @@ function FloatingIconSidebar({
       href: "/lead-list",
       label: "Leads & Sales",
       icon: Users,
-      active: ["/lead-list", "/proposals", "/funnel", "/sales-reports"].some(
+      active: ["/lead-list", "/clients", "/proposals", "/funnel", "/sales-reports"].some(
         (p) => pathname.startsWith(p)
       ),
       badgeDot: newLeadsCount > 0,
@@ -1334,7 +1334,7 @@ function FloatingBottomDock({ expanded }: { expanded: boolean }) {
   type DockItem = { label: string; href: string; active: boolean };
 
   const dockItems: DockItem[] = React.useMemo(() => {
-    const onLeads = ["/lead-list", "/proposals", "/funnel", "/sales-reports"].some(
+    const onLeads = ["/lead-list", "/clients", "/proposals", "/funnel", "/sales-reports"].some(
       (p) => pathname.startsWith(p)
     );
     const onProjects = pathname.startsWith("/projects") || pathname.startsWith("/project-board");
@@ -1361,6 +1361,7 @@ function FloatingBottomDock({ expanded }: { expanded: boolean }) {
       return [
         { label: "Overview", href: "/dashboard", active: pathname === "/dashboard" },
         { label: "All Leads", href: "/lead-list", active: pathname.startsWith("/lead-list") },
+        { label: "Clients", href: "/clients", active: pathname.startsWith("/clients") },
         { label: "Proposals", href: "/proposals", active: pathname.startsWith("/proposals") },
         { label: "Lead Reports", href: "/sales-reports", active: pathname.startsWith("/sales-reports") },
       ];
@@ -1414,6 +1415,7 @@ function FloatingBottomDock({ expanded }: { expanded: boolean }) {
       { label: "Overview", href: "/dashboard", active: pathname === "/dashboard" },
       ...(isOwner ? [{ label: "Activity", href: "/activity", active: pathname.startsWith("/activity") }] : []),
       { label: "Leads", href: "/lead-list", active: pathname.startsWith("/lead-list") },
+      { label: "Clients", href: "/clients", active: pathname.startsWith("/clients") },
       ...(!isLeadManager ? [{ label: "Projects", href: "/projects", active: pathname.startsWith("/projects") }] : []),
       ...(!isLeadManager ? [{ label: "Shoots", href: "/calendar", active: pathname.startsWith("/calendar") }] : []),
       ...(!isLeadManager ? [{ label: "Editing", href: "/post-production", active: pathname.startsWith("/post-production") }] : []),

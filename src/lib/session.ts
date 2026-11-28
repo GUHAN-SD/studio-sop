@@ -57,7 +57,7 @@ export const canSeeCosts = (role: Role) => role === "owner" || role === "admin";
 export const useCanSeeCosts = () => canSeeCosts(useStore((s) => s.session.role));
 
 /** Pages the Lead manager (session role "staff") may open: dashboard and Leads & Sales only. */
-const SALES_PATHS = ["/dashboard", "/lead-list", "/funnel", "/proposals", "/leads", "/sales-reports"];
+const SALES_PATHS = ["/dashboard", "/lead-list", "/clients", "/funnel", "/proposals", "/leads", "/sales-reports"];
 export const allowedPath = (role: Role, pathname: string) =>
   role !== "staff" || SALES_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
