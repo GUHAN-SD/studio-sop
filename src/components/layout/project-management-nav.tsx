@@ -41,6 +41,7 @@ export function CloudboardProjectHeader({
   breadcrumbCount,
   icon,
   backHref,
+  onBack,
   backLabel,
   actions,
 }: {
@@ -50,6 +51,7 @@ export function CloudboardProjectHeader({
   breadcrumbCount?: number;
   icon?: React.ReactNode;
   backHref?: string;
+  onBack?: () => void;
   backLabel?: string;
   actions?: React.ReactNode;
 }) {
@@ -84,49 +86,8 @@ export function CloudboardProjectHeader({
           )}
         </div>
 
-        {/* Right: Live Quick Counters + Mode + Bell + Omni Profile Pill */}
+        {/* Right: Mode + Bell + Omni Profile Pill */}
         <div className="flex items-center gap-2.5">
-          <div className="hidden items-center gap-2 text-xs xl:flex">
-            <Link
-              href="/projects"
-              className="omni-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium text-[var(--omni-muted)] transition hover:text-[var(--omni-ink)]"
-            >
-              <span>Active bookings:</span>
-              <b className="omni-tag-violet rounded-full px-1.5 font-mono text-[11px] font-bold tabular">
-                {activeCount}
-              </b>
-            </Link>
-            <Link
-              href="/task-manager"
-              className="omni-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium text-[var(--omni-muted)] transition hover:text-[var(--omni-ink)]"
-            >
-              <span>Open tasks:</span>
-              <b className="omni-tag-amber rounded-full px-1.5 font-mono text-[11px] font-bold tabular">
-                {openTasksCount}
-              </b>
-            </Link>
-            <Link
-              href="/team"
-              className="omni-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium text-[var(--omni-muted)] transition hover:text-[var(--omni-ink)]"
-            >
-              <span>Team:</span>
-              <b className="omni-tag-slate rounded-full px-1.5 font-mono text-[11px] font-bold tabular">
-                {s.members.length}
-              </b>
-            </Link>
-            <Link
-              href="/projects?tab=completed"
-              className="omni-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium text-[var(--omni-muted)] transition hover:text-[var(--omni-ink)]"
-            >
-              <span>Completed:</span>
-              <b className="omni-tag-mint rounded-full px-1.5 font-mono text-[11px] font-bold tabular">
-                {completedCount}
-              </b>
-            </Link>
-          </div>
-
-          <span className="hidden h-5 w-px bg-[var(--omni-line)] xl:block" />
-
           <ThemeModeToggle variant="pill" />
 
           <button
@@ -151,18 +112,27 @@ export function CloudboardProjectHeader({
         </div>
       </div>
 
-      {/* 2. Dedicated Omni Page Title & Action Toolbar Row */}
+      {/* 2. Dedicated Omni Page Title & Quick Counters / Action Toolbar Row */}
       <div className="flex flex-col gap-3.5 border-b border-[var(--omni-line)] bg-white/40 px-5 py-4 backdrop-blur-xl sm:px-8 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          {backHref && (
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="omni-pill inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-[var(--omni-ink)] shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition hover:border-slate-300"
+            >
+              <ArrowLeft size={14} />
+              <span>{backLabel || "Back"}</span>
+            </button>
+          ) : backHref ? (
             <Link
               href={backHref}
-              className="omni-pill inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[var(--omni-ink)] transition hover:border-[#6D28D9]/40"
+              className="omni-pill inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-[var(--omni-ink)] shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition hover:border-slate-300"
             >
               <ArrowLeft size={14} />
               {backLabel ? <span>{backLabel}</span> : null}
             </Link>
-          )}
+          ) : null}
           <div className="min-w-0">
             <h1 className="truncate font-semibold tracking-tight text-[var(--omni-ink)]">
               {title}
@@ -175,11 +145,45 @@ export function CloudboardProjectHeader({
           </div>
         </div>
 
-        {actions && (
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-            {actions}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <Link
+            href="/projects"
+            className="omni-pill inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-[var(--omni-ink)] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition hover:border-slate-300"
+          >
+            <span className="text-[var(--omni-muted)]">Active bookings:</span>
+            <b className="omni-tag-violet rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular">
+              {activeCount}
+            </b>
+          </Link>
+          <Link
+            href="/task-manager"
+            className="omni-pill inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-[var(--omni-ink)] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition hover:border-slate-300"
+          >
+            <span className="text-[var(--omni-muted)]">Open tasks:</span>
+            <b className="omni-tag-amber rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular">
+              {openTasksCount}
+            </b>
+          </Link>
+          <Link
+            href="/team"
+            className="omni-pill inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-[var(--omni-ink)] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition hover:border-slate-300"
+          >
+            <span className="text-[var(--omni-muted)]">Team:</span>
+            <b className="omni-tag-slate rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular">
+              {s.members.length}
+            </b>
+          </Link>
+          <Link
+            href="/projects?tab=completed"
+            className="omni-pill inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-[var(--omni-ink)] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition hover:border-slate-300"
+          >
+            <span className="text-[var(--omni-muted)]">Completed:</span>
+            <b className="omni-tag-mint rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular">
+              {completedCount}
+            </b>
+          </Link>
+          {actions}
+        </div>
       </div>
     </div>
   );

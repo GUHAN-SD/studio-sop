@@ -19,6 +19,8 @@ import {
   Copy,
   MessageCircle,
   Pencil,
+  ChevronDown,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   useStore,
@@ -180,12 +182,36 @@ function ProjectsPage() {
     }, 0);
   };
 
+  const [statusOpen, setStatusOpen] = React.useState(false);
+  const statusRef = React.useRef<HTMLDivElement>(null);
+  const [filterOpen, setFilterOpen] = React.useState(false);
+  const filterRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!filterOpen && !statusOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (filterOpen && !filterRef.current?.contains(e.target as Node)) setFilterOpen(false);
+      if (statusOpen && !statusRef.current?.contains(e.target as Node)) setStatusOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setFilterOpen(false);
+        setStatusOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [filterOpen, statusOpen]);
+
   const smartChips: {
     id: Smart;
     label: string;
     count: number;
   }[] = [
-    { id: "all", label: "All", count: active.length },
+    { id: "all", label: "All Projects", count: active.length },
     {
       id: "team",
       label: "Team not assigned",
@@ -207,6 +233,7 @@ function ProjectsPage() {
       count: active.filter(shootThisWeek).length,
     },
   ];
+  const activeFilterChip = smartChips.find((c) => c.id === smart) ?? smartChips[0];
 
   return (
     <div className="pb-10 text-[#1C0D06]">
@@ -223,70 +250,212 @@ function ProjectsPage() {
       <div className="space-y-5 px-5 pt-5 sm:px-8">
         <ProjectManagementNav />
 
-        {/* 2. Cloudboard Filter Dropdown, Search & New Project Toolbar */}
-        <div className="space-y-3.5 rounded-[24px] border border-[#E7D6C1] bg-white p-4 sm:p-5 shadow-[0_14px_34px_-16px_rgba(28,13,6,0.08)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <CloudboardPillTabs<Tab>
-                value={tab}
-                onChange={go}
-                tabs={[
-                  {
-                    value: "active",
-                    label: "Active",
-                    icon: <FolderKanban size={15} />,
-                    count: active.length,
-                  },
-                  {
-                    value: "completed",
-                    label: "Completed",
-                    icon: <CheckCircle2 size={15} />,
-                    count: completedList.length,
-                  },
-                ]}
-              />
-
-              {tab === "active" && (
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#6E5340]">
-                    Filter:
+        {/* 2. Slim Frosted Glass Dropdowns, Search & New Project Toolbar (exact Lead List reference design) */}
+        <div className="relative z-30 rounded-[20px] border border-white/80 bg-white/75 px-3 py-2.5 shadow-[0_6px_22px_-10px_rgba(15,23,42,0.08)] backdrop-blur-md">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Dropdown 1: Active / Completed Status */}
+              <div ref={statusRef} className="relative">
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={statusOpen}
+                  onClick={() => {
+                    setStatusOpen((o) => !o);
+                    setFilterOpen(false);
+                  }}
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-slate-200/80 bg-white px-3.5 text-[12.5px] font-semibold text-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition hover:border-slate-300"
+                >
+                  {tab === "active" ? (
+                    <FolderKanban size={14} className="shrink-0 text-slate-500" />
+                  ) : (
+                    <CheckCircle2 size={14} className="shrink-0 text-slate-500" />
+                  )}
+                  <span>{tab === "active" ? "Active" : "Completed"}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 tabular">
+                    {tab === "active" ? active.length : completedList.length}
                   </span>
-                  <select
-                    aria-label="Filter projects"
-                    value={smart}
-                    onChange={(e) => setSmart(e.target.value as Smart)}
-                    className="h-[42px] cursor-pointer rounded-xl border border-[#E7D6C1] bg-[#FAF6F0] px-3.5 pr-8 text-[13px] font-bold text-[#1C0D06] outline-none transition hover:border-[#C48A5A] focus:border-[#C48A5A] focus:bg-white"
+                  <ChevronDown
+                    size={13}
+                    className={cn(
+                      "text-slate-400 transition-transform duration-150",
+                      statusOpen && "rotate-180 text-slate-700"
+                    )}
+                  />
+                </button>
+
+                {statusOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Project status"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                    className="absolute left-0 top-[44px] z-50 w-52 rounded-[18px] border border-slate-300/80 p-2 shadow-[0_20px_48px_-10px_rgba(15,23,42,0.28)]"
                   >
-                    {smartChips.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {ch.label} ({ch.count})
-                      </option>
-                    ))}
-                  </select>
+                    <div className="space-y-1">
+                      {(
+                        [
+                          { id: "active" as Tab, label: "Active", count: active.length },
+                          { id: "completed" as Tab, label: "Completed", count: completedList.length },
+                        ]
+                      ).map((opt) => {
+                        const isActive = tab === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isActive}
+                            onClick={() => {
+                              go(opt.id);
+                              setStatusOpen(false);
+                            }}
+                            style={
+                              isActive
+                                ? { backgroundColor: "#111318", color: "#FFFFFF" }
+                                : { backgroundColor: "transparent", color: "#111827" }
+                            }
+                            className={cn(
+                              "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-all",
+                              isActive
+                                ? "rounded-[10px] font-bold text-white shadow-xs"
+                                : "rounded-[10px] font-semibold hover:bg-slate-100"
+                            )}
+                          >
+                            <span className="flex items-center gap-2.5 truncate">
+                              {!isActive && (
+                                <span
+                                  aria-hidden
+                                  style={{ backgroundColor: "#FFFFFF", borderColor: "#475569" }}
+                                  className="h-4 w-4 shrink-0 rounded-[4px] border-[1.5px]"
+                                />
+                              )}
+                              <span className="truncate">{opt.label}</span>
+                            </span>
+                            <span
+                              style={{
+                                backgroundColor: isActive ? "rgba(255,255,255,0.22)" : "#F1F5F9",
+                                color: isActive ? "#FFFFFF" : "#0F172A",
+                              }}
+                              className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular"
+                            >
+                              {opt.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Dropdown 2: Smart Project Filter */}
+              {tab === "active" && (
+                <div ref={filterRef} className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={filterOpen}
+                    onClick={() => {
+                      setFilterOpen((o) => !o);
+                      setStatusOpen(false);
+                    }}
+                    className="inline-flex h-9 items-center gap-2 rounded-full border border-slate-200/80 bg-white px-3.5 text-[12.5px] font-semibold text-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition hover:border-slate-300"
+                  >
+                    <SlidersHorizontal size={13} className="shrink-0 text-slate-500" />
+                    <span>{activeFilterChip.label}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 tabular">
+                      {activeFilterChip.count}
+                    </span>
+                    <ChevronDown
+                      size={13}
+                      className={cn(
+                        "text-slate-400 transition-transform duration-150",
+                        filterOpen && "rotate-180 text-slate-700"
+                      )}
+                    />
+                  </button>
+
+                  {filterOpen && (
+                    <div
+                      role="listbox"
+                      aria-label="Filter projects"
+                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="absolute left-0 top-[44px] z-50 w-60 rounded-[18px] border border-slate-300/80 p-2 shadow-[0_20px_48px_-10px_rgba(15,23,42,0.28)]"
+                    >
+                      <div className="space-y-1">
+                        {smartChips.map((ch) => {
+                          const isActive = smart === ch.id;
+                          return (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isActive}
+                              onClick={() => {
+                                setSmart(ch.id);
+                                setFilterOpen(false);
+                              }}
+                              style={
+                                isActive
+                                  ? { backgroundColor: "#111318", color: "#FFFFFF" }
+                                  : { backgroundColor: "transparent", color: "#111827" }
+                              }
+                              className={cn(
+                                "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-all",
+                                isActive
+                                  ? "rounded-[10px] font-bold text-white shadow-xs"
+                                  : "rounded-[10px] font-semibold hover:bg-slate-100"
+                              )}
+                            >
+                              <span className="flex items-center gap-2.5 truncate">
+                                {!isActive && (
+                                  <span
+                                    aria-hidden
+                                    style={{ backgroundColor: "#FFFFFF", borderColor: "#475569" }}
+                                    className="h-4 w-4 shrink-0 rounded-[4px] border-[1.5px]"
+                                  />
+                                )}
+                                <span className="truncate">{ch.label}</span>
+                              </span>
+                              <span
+                                style={{
+                                  backgroundColor: isActive ? "rgba(255,255,255,0.22)" : "#F1F5F9",
+                                  color: isActive ? "#FFFFFF" : "#0F172A",
+                                }}
+                                className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular"
+                              >
+                                {ch.count}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
-            <div className="flex flex-1 flex-wrap items-center justify-end gap-2.5 sm:flex-initial">
-              <div className="relative min-w-[220px] flex-1 sm:w-[270px] sm:flex-initial">
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
+              <div className="relative min-w-[210px] flex-1 sm:w-[250px] sm:flex-initial">
                 <Search
-                  size={16}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E5340]"
+                  size={14}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search client or project number…"
-                  className="h-[42px] w-full rounded-xl border border-[#E7D6C1] bg-[#FAF6F0] pl-10 pr-4 text-[13px] font-medium text-[#1C0D06] placeholder:text-[#6E5340] outline-none transition focus:border-[#C48A5A] focus:bg-white"
+                  placeholder="Search projects…"
+                  className="h-9 w-full rounded-full border border-slate-200/80 bg-white pl-9 pr-3.5 text-[12.5px] font-medium text-slate-800 placeholder:text-slate-400 shadow-[0_1px_3px_rgba(15,23,42,0.05)] outline-none transition focus:border-slate-400"
                 />
               </div>
 
               <button
                 type="button"
                 onClick={handleCreateNewProject}
-                className={cn(CLOUDBOARD_BTN_PRIMARY, "h-[42px] shrink-0 whitespace-nowrap")}
+                className={cn(CLOUDBOARD_BTN_PRIMARY, "h-9 shrink-0 whitespace-nowrap px-4 text-[12.5px]")}
               >
-                <Plus size={15} />
+                <Plus size={14} />
                 <span>New Project</span>
               </button>
             </div>

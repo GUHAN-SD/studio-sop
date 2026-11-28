@@ -345,10 +345,18 @@ export interface Project {
   /** Client Requests & Notes tab (Tool-only): things the client asked for, and internal-only notes. */
   clientNotes?: ClientNote[];
   title?: string;
+  boardStage?: ProjectBoardStage;
   workflowOrder?: string[];
   hiddenTabs?: string[];
   skippedTabs?: string[];
 }
+
+export type ProjectBoardStage =
+  | "new_project"
+  | "team_assign"
+  | "data_handover"
+  | "editor_assign"
+  | "client_review";
 
 export type ClientNoteKind = "request" | "note";
 export interface ClientNote {

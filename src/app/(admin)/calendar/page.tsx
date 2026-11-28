@@ -63,6 +63,8 @@ type Kind = "booked" | "proposal" | "lead" | CalendarBlock["type"];
 interface Item {
   id: string;
   projectId?: string;
+  projectNumber?: string;
+  occasion?: string;
   eventId?: string;
   date: string;
   end?: string;
@@ -76,6 +78,8 @@ interface Item {
   time?: string;
   team?: string[];
   open?: number;
+  assignedCount?: number;
+  totalSlots?: number;
 }
 const kindMeta: Record<
   Kind,
@@ -116,7 +120,13 @@ function useItems(): Item[] {
   return React.useMemo(() => {
     const out: Item[] = [];
     s.projects
-      .filter((p) => p.stage !== "cancelled" && p.state !== "archived")
+      .filter(
+        (p) =>
+          p.state === "active" &&
+          p.stage !== "cancelled" &&
+          p.stage !== "closed" &&
+          Boolean(p.clientName?.trim())
+      )
       .forEach((p) =>
         p.events
           .filter((e) => !e.cancelled)
@@ -124,10 +134,15 @@ function useItems(): Item[] {
             out.push({
               id: `b-${p.id}-${e.id}`,
               projectId: p.id,
+              projectNumber: p.number,
+              occasion: p.occasion,
               eventId: e.id,
               date: e.date,
               kind: "booked",
-              title: e.name,
+              title:
+                e.name && e.name.trim().toLowerCase() !== "event day"
+                  ? e.name
+                  : p.occasion || p.title || e.name,
               client: p.clientName,
               venue: e.venue,
               href: `/projects/${p.id}?tab=crew_scheduling`,
@@ -138,6 +153,8 @@ function useItems(): Item[] {
                 .map((sl) => s.members.find((m) => m.id === sl.memberId)?.name)
                 .filter(Boolean) as string[],
               open: e.slots.filter((sl) => !sl.memberId).length,
+              assignedCount: e.slots.filter((sl) => !!sl.memberId).length,
+              totalSlots: e.slots.length,
             })
           )
       );
@@ -282,78 +299,96 @@ export default function CalendarPage() {
     toast("Date blocked");
   };
 
-  const ItemRow = ({ i }: { i: Item }) => (
-    <div className="flex items-center gap-3 py-3">
-      <div className="flex w-11 shrink-0 flex-col items-center rounded-xl bg-[#FAF6F0] py-1.5 text-[#1C0D06]">
-        <span className="text-[9px] font-bold uppercase text-[#C48A5A]">
-          {monthName(Number(i.date.slice(5, 7)) - 1)}
-        </span>
-        <span className="font-mono text-base font-extrabold leading-none">
-          {Number(i.date.slice(8))}
-        </span>
-        <span className="text-[9px] text-[#6E5340]">{dayName(i.date)}</span>
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 truncate text-sm font-bold text-[#1C0D06]">
-          <span
-            className={cn("h-2 w-2 shrink-0 rounded-full", kindMeta[i.kind].dot)}
-          />
-          {i.href ? (
-            <Link href={i.href} className="truncate hover:text-[#C48A5A]">
-              {i.client ? `${i.client} · ${i.title}` : i.title}
-            </Link>
-          ) : (
-            <span>{i.client ? `${i.client} · ${i.title}` : i.title}</span>
-          )}
+  const ItemRow = ({ i }: { i: Item }) => {
+    const total = i.totalSlots ?? ((i.assignedCount ?? 0) + (i.open ?? 0));
+    const assigned = i.assignedCount ?? 0;
+    const allAssigned = total > 0 && assigned >= total;
+    return (
+      <div className="flex items-center gap-3 py-3">
+        <div className="flex w-11 shrink-0 flex-col items-center rounded-xl bg-slate-100 py-1.5 text-slate-900">
+          <span className="text-[9px] font-bold uppercase text-slate-500">
+            {monthName(Number(i.date.slice(5, 7)) - 1)}
+          </span>
+          <span className="font-mono text-base font-extrabold leading-none">
+            {Number(i.date.slice(8))}
+          </span>
+          <span className="text-[9px] text-slate-500">{dayName(i.date)}</span>
         </div>
-        <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-[#6E5340]">
-          <span className="font-medium text-[#4A3326]">Event: {i.title}</span>
-          {i.time && (
-            <span className="inline-flex items-center gap-1">
-              <Clock size={11} />
-              {i.time}
-            </span>
-          )}
-          {i.team && i.team.length > 0 && (
-            <span className="inline-flex items-center gap-1 font-semibold text-[#6B4A3A]">
-              <Users size={11} />
-              {i.team.join(", ")}
-            </span>
-          )}
-          {!!i.open && (
-            <span className="inline-flex items-center gap-1 font-semibold text-rose-600">
-              <AlertTriangle size={11} />
-              {i.open} role{i.open > 1 ? "s" : ""} not assigned
-            </span>
-          )}
-          {i.member && (
-            <span className="inline-flex items-center gap-1">
-              <User size={11} />
-              {i.member}
-            </span>
-          )}
-          {i.venue && (
+        <div className="min-w-0 flex-1 space-y-1">
+          {/* Row 1: Event Name */}
+          <div className="flex items-center gap-1.5 truncate text-[13.5px] font-bold text-slate-900">
+            <span
+              className={cn("h-2 w-2 shrink-0 rounded-full", kindMeta[i.kind].dot)}
+            />
+            {i.href ? (
+              <Link href={i.href} className="truncate hover:text-[var(--omni-accent-strong)]">
+                {i.title}
+              </Link>
+            ) : (
+              <span className="truncate">{i.title}</span>
+            )}
+          </div>
+
+          {/* Row 2: Client Name + Venue / Location + Time */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-slate-600">
+            {i.client && (
+              <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
+                <User size={11} className="shrink-0 text-slate-400" />
+                {i.client}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1 truncate">
-              <MapPin size={11} />
-              {i.venue}
+              <MapPin size={11} className="shrink-0 text-rose-500" />
+              <span className="truncate">{i.venue || "Location not set"}</span>
             </span>
+            {i.time && (
+              <span className="inline-flex items-center gap-1 text-slate-500">
+                <Clock size={11} className="shrink-0" />
+                {i.time}
+              </span>
+            )}
+            {i.member && (
+              <span className="inline-flex items-center gap-1">
+                <User size={11} />
+                {i.member}
+              </span>
+            )}
+          </div>
+
+          {/* Row 3: Team Assignment Progress (e.g. 2/5 assigned) */}
+          {i.kind === "booked" && total > 0 && (
+            <div className="pt-0.5">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold tabular",
+                  allAssigned
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-amber-50 text-amber-700"
+                )}
+              >
+                <Users size={10} />
+                {assigned}/{total} assigned
+              </span>
+            </div>
           )}
         </div>
-      </div>
-      {i.kind === "booked" && i.projectId ? (
-        <button
-          type="button"
-          onClick={() => setAssignProjId(i.projectId!)}
-          className={CLOUDBOARD_BTN_SECONDARY}
-        >
-          Assign team ·
-        </button>
-      ) : (
-        <Badge tone={kindMeta[i.kind].badge}>{kindMeta[i.kind].label}</Badge>
-      )}
-      {i.blockId && (
-        <button
-          type="button"
+
+        {/* Right: Booking ID pill (replaces Assign team button) */}
+        {i.kind === "booked" && i.projectId ? (
+          <button
+            type="button"
+            onClick={() => setAssignProjId(i.projectId!)}
+            title="Click to view or assign team"
+            className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-[11px] font-bold text-slate-800 transition hover:border-slate-400 hover:bg-white"
+          >
+            {i.projectNumber || "Booking"}
+          </button>
+        ) : (
+          <Badge tone={kindMeta[i.kind].badge}>{kindMeta[i.kind].label}</Badge>
+        )}
+        {i.blockId && (
+          <button
+            type="button"
           title="Remove block"
           onClick={() => {
             s.remove("blocks", i.blockId!);
@@ -365,7 +400,8 @@ export default function CalendarPage() {
         </button>
       )}
     </div>
-  );
+    );
+  };
 
   const todaysItems = onDate(items, TODAY);
   const next7Shoots = upcoming.filter(
@@ -395,8 +431,8 @@ export default function CalendarPage() {
   return (
     <div className="omni-surface min-h-screen pb-10 text-[var(--omni-ink)]">
       <CloudboardProductionHeader
-        title="Shoot Calendar"
-        breadcrumbLabel="Shoot calendar"
+        title="Scheduler"
+        breadcrumbLabel="Scheduler"
         breadcrumbCount={upcoming.length}
         icon={<CalendarDays size={15} />}
         actions={
@@ -439,9 +475,6 @@ export default function CalendarPage() {
       />
 
       <div className="space-y-6 px-5 pt-5 sm:px-8">
-        {/* Production Sub-Navigation Pill Tray */}
-        <ProductionNav />
-
         {/* ==================== 3. ROW 3: OMNI PILL TABS + CALENDAR WORKSPACE ==================== */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -625,7 +658,7 @@ export default function CalendarPage() {
             </div>
           </div>
         ) : (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)] lg:items-stretch">
             <div className="rounded-[26px] border border-slate-200/90 bg-white p-4 sm:p-5 shadow-[0_16px_38px_-16px_rgba(15,23,42,0.10)]">
               {/* Vibrant Tamil Calendar Banner Header (matches Image 2) */}
               {(() => {
@@ -909,11 +942,12 @@ export default function CalendarPage() {
                             </div>
                           </button>
 
-                          {/* Rich Hover Popover Card — shows Holiday, Festival, Muhurtham, Viratham & Shoots on mouse hover */}
+                          {/* Rich Hover Popover Card — shows Holiday, Festival, Muhurtham, Viratham & FULL details of ALL Shoots on mouse hover */}
                           <div
                             role="tooltip"
                             className={cn(
-                              "pointer-events-none invisible absolute bottom-full z-50 mb-2 w-60 rounded-2xl border border-slate-200 bg-[#0F172A]/95 p-3 text-left text-white opacity-0 shadow-[0_18px_40px_-10px_rgba(15,23,42,0.55)] backdrop-blur-md transition-all duration-150 group-hover:visible group-hover:opacity-100",
+                              "invisible absolute bottom-full z-50 pb-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:opacity-100",
+                              its.length > 0 ? "w-80" : "w-64",
                               colIdx === 0
                                 ? "left-0"
                                 : colIdx === 6
@@ -921,131 +955,177 @@ export default function CalendarPage() {
                                 : "left-1/2 -translate-x-1/2"
                             )}
                           >
-                            {/* Date + Tamil Date Header */}
-                            <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-1.5">
-                              <span className="text-[12px] font-extrabold text-white">
-                                {dShort(d)} · {dayName(d)}
-                              </span>
-                              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                                {tamilDateLabel(d, lang)}
-                              </span>
-                            </div>
+                            <div
+                              style={{ backgroundColor: "#FFFFFF" }}
+                              className="max-h-[360px] overflow-y-auto rounded-2xl border border-slate-200 p-3.5 text-left text-slate-900 shadow-[0_22px_48px_-10px_rgba(15,23,42,0.28)]"
+                            >
+                              {/* Date + Tamil Date Header */}
+                              <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                                <span className="text-[12.5px] font-extrabold text-slate-900">
+                                  {dShort(d)} · {dayName(d)}
+                                </span>
+                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-700">
+                                  {tamilDateLabel(d, lang)}
+                                </span>
+                              </div>
 
-                            <div className="mt-2 space-y-1.5 text-[11px]">
-                              {/* Government Holiday */}
-                              {marks.gov && (
-                                <div
-                                  className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-white"
-                                  style={{ backgroundColor: "var(--omni-accent-strong, #6D28D9)" }}
-                                >
-                                  <span className="h-2 w-2 shrink-0 rounded-full bg-white" />
-                                  <span className="font-bold">
-                                    {lang === "ta" ? "அரசு விடுமுறை: " : "Govt Holiday: "}
-                                    {festLabel(marks.gov, lang)}
-                                  </span>
-                                </div>
-                              )}
-
-                              {/* Sunday weekly holiday (if not already gov holiday) */}
-                              {marks.sunday && !marks.gov && (
-                                <div className="flex items-center gap-1.5 text-rose-300">
-                                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400" />
-                                  <span className="font-semibold">
-                                    {lang === "ta" ? "ஞாயிறு · வாராந்திர விடுமுறை" : "Sunday · Weekly Holiday"}
-                                  </span>
-                                </div>
-                              )}
-
-                              {/* Festivals */}
-                              {hoverFests.length > 0 && (
-                                <div className="flex items-start gap-1.5 rounded-lg bg-amber-500/20 px-2 py-1 text-amber-100">
-                                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-400" />
-                                  <span className="font-semibold">
-                                    {hoverFests.map((f) => festLabel(f, lang)).join(" · ")}
-                                  </span>
-                                </div>
-                              )}
-
-                              {/* Muhurtham */}
-                              {isMuh && (
-                                <div className="flex items-center gap-1.5 rounded-lg bg-amber-400/20 px-2 py-1 text-amber-200">
-                                  <MuhurthamThaaliIcon size={18} valar={isValar} onDark />
-                                  <span className="font-bold">
-                                    {isValar
-                                      ? lang === "ta"
-                                        ? "வளர்பிறை சுபமுகூர்த்தம்"
-                                        : "Valarpirai Subha Muhurtham"
-                                      : lang === "ta"
-                                      ? "சுபமுகூர்த்த நாள்"
-                                      : "Subha Muhurtham Day"}
-                                  </span>
-                                </div>
-                              )}
-
-                              {/* Viratha Days */}
-                              {marks.virathams.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                  {marks.virathams.map((vk) => (
-                                    <span
-                                      key={vk}
-                                      className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] font-semibold text-slate-100"
-                                    >
-                                      <VirathamIcon kind={vk} size={14} onDark />
-                                      {lang === "ta" ? VIRATHAM_META[vk].ta : VIRATHAM_META[vk].en}
+                              <div className="mt-2 space-y-1.5 text-[11px]">
+                                {/* Government Holiday */}
+                                {marks.gov && (
+                                  <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[#DC2626]">
+                                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#DC2626]" />
+                                    <span className="font-bold">
+                                      {lang === "ta" ? "அரசு விடுமுறை: " : "Govt Holiday: "}
+                                      {festLabel(marks.gov, lang)}
                                     </span>
-                                  ))}
-                                </div>
-                              )}
+                                  </div>
+                                )}
 
-                              {/* Studio Booked Shoots & Crew Blocks */}
-                              {its.length > 0 && (
-                                <div className="space-y-1 border-t border-white/15 pt-1.5">
-                                  {its.slice(0, 3).map((it) => (
-                                    <div key={it.id} className="flex items-center gap-1.5 text-[11px]">
+                                {/* Sunday weekly holiday (if not already gov holiday) */}
+                                {marks.sunday && !marks.gov && (
+                                  <div className="flex items-center gap-1.5 text-[#DC2626]">
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#DC2626]" />
+                                    <span className="font-semibold">
+                                      {lang === "ta" ? "ஞாயிறு · வாராந்திர விடுமுறை" : "Sunday · Weekly Holiday"}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {/* Festivals */}
+                                {hoverFests.length > 0 && (
+                                  <div className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-amber-900">
+                                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+                                    <span className="font-semibold">
+                                      {hoverFests.map((f) => festLabel(f, lang)).join(" · ")}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {/* Muhurtham */}
+                                {isMuh && (
+                                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-amber-900">
+                                    <MuhurthamThaaliIcon size={20} valar={isValar} />
+                                    <span className="font-bold">
+                                      {isValar
+                                        ? lang === "ta"
+                                          ? "வளர்பிறை சுபமுகூர்த்தம்"
+                                          : "Valarpirai Subha Muhurtham"
+                                        : lang === "ta"
+                                        ? "சுபமுகூர்த்த நாள்"
+                                        : "Subha Muhurtham Day"}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {/* Viratha Days */}
+                                {marks.virathams.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                    {marks.virathams.map((vk) => (
                                       <span
-                                        className={cn(
-                                          "h-2 w-2 shrink-0 rounded-full",
-                                          it.kind === "booked" ? "bg-indigo-400" : "bg-amber-400"
-                                        )}
-                                      />
-                                      <span className="truncate font-semibold text-white">
-                                        {it.client ? `${it.client} · ` : ""}
-                                        {it.title}
+                                        key={vk}
+                                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-800"
+                                      >
+                                        <VirathamIcon kind={vk} size={16} />
+                                        {lang === "ta" ? VIRATHAM_META[vk].ta : VIRATHAM_META[vk].en}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {/* Studio Booked Shoots & Crew Blocks — FULL DETAILS of ALL events */}
+                                {its.length > 0 && (
+                                  <div className="space-y-2 border-t border-slate-200 pt-2">
+                                    <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-[0.08em] text-indigo-600">
+                                      <span>
+                                        {lang === "ta"
+                                          ? `நிகழ்வுகள் (${its.length})`
+                                          : `All Events (${its.length})`}
                                       </span>
                                     </div>
-                                  ))}
-                                  {its.length > 3 && (
-                                    <div className="text-[10px] text-slate-300">+{its.length - 3} more</div>
-                                  )}
-                                </div>
-                              )}
+                                    <div className="space-y-1.5">
+                                      {its.map((it) => (
+                                        <div
+                                          key={it.id}
+                                          className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px]"
+                                        >
+                                          <div className="flex items-start justify-between gap-2">
+                                            <div className="flex min-w-0 items-center gap-1.5">
+                                              <span
+                                                className={cn(
+                                                  "mt-0.5 h-2 w-2 shrink-0 rounded-full",
+                                                  it.kind === "booked" ? "bg-indigo-600" : "bg-amber-500"
+                                                )}
+                                              />
+                                              <span className="truncate font-extrabold text-slate-900">
+                                                {it.client ? `${it.client} · ${it.title}` : it.title}
+                                              </span>
+                                            </div>
+                                            {it.projectNumber && (
+                                              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-slate-600 border border-slate-200">
+                                                {it.projectNumber}
+                                              </span>
+                                            )}
+                                          </div>
 
-                              {!hasHoverDetails && !marks.sunday && (
-                                <div className="text-[11px] text-slate-300">
-                                  {lang === "ta" ? "சிறப்பு நிகழ்வுகள் / விடுமுறை இல்லை" : "No holidays or scheduled events"}
-                                </div>
-                              )}
+                                          <div className="mt-1 space-y-0.5 pl-3.5 text-[10.5px] text-slate-600">
+                                            {it.occasion && (
+                                              <div className="font-medium text-slate-700">
+                                                {it.occasion}
+                                              </div>
+                                            )}
+                                            {it.time && (
+                                              <div className="flex items-center gap-1 text-sky-700">
+                                                <Clock size={10} className="shrink-0" />
+                                                <span>{it.time}</span>
+                                              </div>
+                                            )}
+                                            {it.venue && (
+                                              <div className="flex items-center gap-1 text-slate-700">
+                                                <MapPin size={10} className="shrink-0 text-rose-500" />
+                                                <span className="truncate">{it.venue}</span>
+                                              </div>
+                                            )}
+                                            {it.team && it.team.length > 0 && (
+                                              <div className="flex items-start gap-1 font-medium text-emerald-700">
+                                                <Users size={10} className="mt-0.5 shrink-0" />
+                                                <span>{it.team.join(", ")}</span>
+                                              </div>
+                                            )}
+                                            {it.kind === "booked" && (it.open ?? 0) > 0 && (
+                                              <div className="flex items-center gap-1 font-semibold text-amber-700">
+                                                <AlertTriangle size={10} className="shrink-0" />
+                                                <span>
+                                                  {it.open} {it.open === 1 ? "role" : "roles"} not assigned
+                                                </span>
+                                              </div>
+                                            )}
+                                            {it.kind !== "booked" && it.member && (
+                                              <div className="flex items-center gap-1 text-amber-700">
+                                                <User size={10} className="shrink-0" />
+                                                <span>
+                                                  {kindMeta[it.kind].label} · {it.member}
+                                                </span>
+                                              </div>
+                                            )}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {!hasHoverDetails && !marks.sunday && (
+                                  <div className="text-[11px] text-slate-500">
+                                    {lang === "ta" ? "சிறப்பு நிகழ்வுகள் / விடுமுறை இல்லை" : "No holidays or scheduled events"}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
-
-                  {/* Below-calendar Summary Cards matching Image 1 (விரத தினங்கள் + சுபமுகூர்த்த தினங்கள் + விடுமுறை) */}
-                  <MonthlyTamilSummaryCards
-                    monthDays={days.filter((d) => parse(d).getUTCMonth() === month)}
-                    year={first.getUTCFullYear()}
-                    monthLabel={monthLong(month)}
-                    pg={pg}
-                    lang={lang}
-                    isAuspicious={isAuspicious}
-                    onSelectDate={(d) => setSel(d)}
-                  />
-
-                  <p className="mt-3 text-[11px] text-[var(--omni-muted)]">
-                    {tr(lang).note} {Number(sel.slice(0, 4)) > 2035 ? tr(lang).far : ""}
-                  </p>
                 </>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-7">
@@ -1109,57 +1189,19 @@ export default function CalendarPage() {
               )}
             </div>
 
-            <div className="space-y-5">
-              {/* Selected Date Card */}
-              <div className="omni-card overflow-hidden rounded-[24px]">
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--omni-line)] px-5 py-4">
-                  <div className="flex items-center gap-3">
-                    <span className="omni-tag-violet flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-                      <CalendarDays size={17} />
-                    </span>
-                    <div>
-                      <div className="text-[15px] font-semibold text-[var(--omni-ink)]">
-                        {dayName(sel, true)}, {dShort(sel)}
-                      </div>
-                      <div className="text-xs text-[var(--omni-muted)]">
-                        {onDate(items, sel).filter((i) => i.kind === "booked")
-                          .length
-                          ? `${
-                              onDate(items, sel).filter(
-                                (i) => i.kind === "booked"
-                              ).length
-                            } shoot(s)`
-                          : onDate(items, sel).length
-                          ? `${onDate(items, sel).length} item(s)`
-                          : "No shoots"}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <PanchangDayPanel date={sel} lang={lang} pg={pg} owner={isAuspicious(sel)} onToggleOwner={() => toggleAuspicious(sel)} />
-                <div className="divide-y divide-[var(--omni-line)] px-5 pb-3">
-                  {onDate(items, sel).length === 0 ? (
-                    <p className="py-5 text-center text-sm text-[var(--omni-muted)]">
-                      No events on this date.
-                    </p>
-                  ) : (
-                    onDate(items, sel).map((i) => <ItemRow key={i.id} i={i} />)
-                  )}
-                </div>
-              </div>
-
-              {/* Upcoming Card */}
-              <div className="overflow-hidden rounded-[24px] border border-[#E7D6C1] bg-white shadow-[0_16px_38px_-16px_rgba(28,13,6,0.08)]">
-                <div className="border-b border-[#E7D6C1] px-5 py-4">
-                  <div className="text-[15px] font-bold text-[#1C0D06]">
+            <div className="flex flex-col">
+              {/* Upcoming Card — exact height matched to Calendar card */}
+              <div className="flex flex-1 flex-col overflow-hidden rounded-[26px] border border-slate-200/90 bg-white shadow-[0_16px_38px_-16px_rgba(15,23,42,0.10)]">
+                <div className="shrink-0 border-b border-slate-200/80 px-5 py-4">
+                  <div className="text-[15px] font-bold text-slate-900">
                     Upcoming
                   </div>
-                  <div className="text-xs text-[#6E5340]">
+                  <div className="text-xs text-slate-500">
                     Next shoots and blocks
                   </div>
                 </div>
-                <div className="max-h-[500px] overflow-y-auto px-5 pb-4 pt-2">
+                <div className="relative min-h-[420px] flex-1">
+                  <div className="h-full overflow-y-auto px-5 pb-4 pt-2 lg:absolute lg:inset-0">
                   {groups.map((g) => {
                     const its = upcoming.filter((i) =>
                       g.kinds.includes(i.kind)
@@ -1178,114 +1220,12 @@ export default function CalendarPage() {
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         )}
-        </section>
-
-        {/* ==================== 4. BOTTOM CLOUDBOARD 5-COLUMN SHOOT SCHEDULE TABLE ==================== */}
-        <section className="space-y-3.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[16.5px] font-bold tracking-tight text-[#1C0D06]">
-              Upcoming Confirmed Shoots ({bookedUpcoming.length})
-            </h2>
-            <Link
-              href="/projects"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#E7D6C1] px-3.5 py-1.5 text-xs font-bold text-[#1C0D06] transition hover:bg-[#E7D6C1]"
-            >
-              <span>All Projects</span>
-              <ArrowRight size={12} />
-            </Link>
-          </div>
-
-          <div className="overflow-hidden rounded-[24px] border border-[#E7D6C1] bg-white shadow-[0_16px_38px_-16px_rgba(28,13,6,0.08)]">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#E7D6C1] bg-[#FAF6F0] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#6E5340]">
-                    <th className="py-3.5 pl-5 pr-4">Shoot / Client</th>
-                    <th className="py-3.5 pr-4">Assigned Crew</th>
-                    <th className="py-3.5 pr-4">Shoot Date</th>
-                    <th className="py-3.5 pr-4">Venue / Time</th>
-                    <th className="py-3.5 pr-5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E7D6C1]">
-                  {bookedUpcoming.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="py-10 text-center text-xs font-medium text-[#6E5340]"
-                      >
-                        No upcoming confirmed shoots scheduled yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    bookedUpcoming.slice(0, 8).map((sh, idx) => (
-                      <tr
-                        key={sh.id}
-                        className="group transition hover:bg-[#FAF6F0]"
-                      >
-                        <td className="py-3.5 pl-5 pr-4">
-                          <div className="flex items-center gap-3">
-                            <span
-                              className={cn(
-                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold text-white shadow-2xs",
-                                idx % 2 === 0 ? "bg-[#6B4A3A]" : "bg-[#6B4A3A]"
-                              )}
-                            >
-                              {idx % 2 === 0 ? "W" : "S"}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="truncate text-[13.5px] font-bold text-[#1C0D06] group-hover:text-[#1C0D06]">
-                                {sh.client ? `${sh.client} — ${sh.title}` : sh.title}
-                              </div>
-                              <div className="text-[11px] font-medium text-[#6E5340]">
-                                {sh.open
-                                  ? `${sh.open} crew slot(s) open`
-                                  : "All crew assigned"}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3.5 pr-4">
-                          {sh.team && sh.team.length > 0 ? (
-                            <span className="text-xs font-semibold text-[#1C0D06]">
-                              {sh.team.join(", ")}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#E7D6C1] bg-[#FAF6F0] px-2.5 py-1 text-[11px] font-bold text-[#1C0D06]">
-                              Needs Crew
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 pr-4 font-mono text-[12.5px] font-semibold text-[#4A3326]">
-                          {sh.date === TODAY ? "Today" : dShort(sh.date)}
-                        </td>
-                        <td className="py-3.5 pr-4 text-[12.5px] text-[#4A3326]">
-                          {sh.venue || "—"}
-                          {sh.time ? ` · ${sh.time}` : ""}
-                        </td>
-                        <td className="py-3.5 pr-5 text-right">
-                          {sh.projectId ? (
-                            <button
-                              type="button"
-                              onClick={() => setAssignProjId(sh.projectId!)}
-                              className={CLOUDBOARD_BTN_SECONDARY}
-                            >
-                              Assign team ·
-                            </button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </section>
       </div>
 

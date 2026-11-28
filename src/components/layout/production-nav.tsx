@@ -396,8 +396,10 @@ export function ProductionShowcaseBanner({
 /** Exact Dashboard-Matching 2-Row Flush Top Chrome (Row 1: Storage Bar + Bell + Upgrade + [M], Row 2: Breadcrumb + Actions) */
 export function CloudboardProductionHeader({
   title,
+  subtitle,
   breadcrumbLabel,
   breadcrumbCount,
+  icon,
   backHref,
   backLabel,
   actions,
@@ -522,42 +524,70 @@ export function CloudboardProductionHeader({
         </div>
       </div>
 
-      {/* ==================== 2. FLUSH BREADCRUMB & ACTION BAR ==================== */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--omni-line)] px-5 py-3 sm:px-8">
-        <div className="flex flex-wrap items-center gap-2.5 text-[13px] text-[var(--omni-muted)]">
-          <OmniPrismMark size={19} className="shrink-0" />
+      {/* ==================== 2. PROFESSIONAL PAGE TITLE, STATS & ACTION BAR ==================== */}
+      <div className="flex flex-col gap-3.5 border-b border-[var(--omni-line)] bg-white/45 px-5 py-4 backdrop-blur-xl sm:px-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-3.5">
           {backHref && (
             <Link
               href={backHref}
-              className="omni-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-[var(--omni-ink)] transition hover:border-[#8D1FE4]/40"
+              className="omni-pill inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-[var(--omni-ink)] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition hover:border-slate-300"
             >
-              <ArrowLeft size={12} />
+              <ArrowLeft size={14} />
               {backLabel ? <span>{backLabel}</span> : null}
             </Link>
           )}
-          <Link href="/calendar" className="hover:text-[#8D1FE4]">
-            Production
-          </Link>
-          <span className="text-[var(--omni-subtle)]">/</span>
-          <span className="inline-flex items-center gap-1 font-semibold text-[var(--omni-ink)]">
-            <span>{breadcrumbLabel || title}</span>
-            <ChevronDown size={13} className="text-[var(--omni-muted)]" />
-          </span>
-          {breadcrumbCount !== undefined && (
-            <span className="rounded-full bg-[#EFE7FA] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#7C3AED] tabular">
-              {breadcrumbCount}
+          <div className="flex items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/80 shadow-[0_4px_14px_-4px_rgba(15,23,42,0.12)]"
+              style={{
+                backgroundColor: "var(--omni-accent-soft, #EFE7FA)",
+                color: "var(--omni-accent-strong, #6D28D9)",
+              }}
+            >
+              {icon ?? <OmniPrismMark size={19} />}
             </span>
-          )}
-          <span className="hidden text-[var(--omni-subtle)] sm:inline">/</span>
-          <span className="hidden items-center gap-1.5 text-xs font-medium text-[var(--omni-muted)] sm:inline-flex">
-            <span>Today&apos;s shoots</span>
-            <b className="rounded-full bg-[#E3F7ED] px-2 py-0.5 font-mono text-[11px] font-bold text-[#0F766E] tabular">
-              {todaysShoots}
-            </b>
-          </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="truncate text-[22px] font-bold leading-tight tracking-tight text-[var(--omni-ink)]">
+                  {title}
+                </h1>
+                {breadcrumbCount !== undefined && (
+                  <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-[11.5px] font-semibold text-slate-600 shadow-[0_1px_4px_rgba(15,23,42,0.04)]">
+                    <span>{title === "Scheduler" ? "Scheduled" : "Total"}:</span>
+                    <b
+                      className="rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold tabular"
+                      style={{
+                        backgroundColor: "var(--omni-accent-soft, #EFE7FA)",
+                        color: "var(--omni-accent-ink, #5B21B6)",
+                      }}
+                    >
+                      {breadcrumbCount}
+                    </b>
+                  </span>
+                )}
+                <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-[11.5px] font-semibold text-slate-600 shadow-[0_1px_4px_rgba(15,23,42,0.04)]">
+                  <span>Today&apos;s shoots:</span>
+                  <b className="rounded-full bg-[#E3F7ED] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#0F766E] tabular">
+                    {todaysShoots}
+                  </b>
+                </span>
+              </div>
+              {subtitle ? (
+                <p className="mt-0.5 truncate text-[12.5px] font-medium text-[var(--omni-muted)]">
+                  {subtitle}
+                </p>
+              ) : (
+                <p className="mt-0.5 truncate text-[12.5px] font-medium text-[var(--omni-muted)]">
+                  {title === "Scheduler"
+                    ? "Tamil calendar, muhurtham dates, crew availability & shoot bookings"
+                    : "Production · Studio workflow & file management"}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           {actions}
         </div>
       </div>
@@ -584,13 +614,6 @@ export function ProductionNav() {
   const openTasksCount = s.tasks.filter((t) => t.status !== "done").length;
 
   const tabs = [
-    {
-      id: "calendar",
-      href: "/calendar",
-      label: "Shoot calendar",
-      count: upcomingShootsCount,
-      icon: CalendarDays,
-    },
     {
       id: "task-manager",
       href: "/task-manager",
