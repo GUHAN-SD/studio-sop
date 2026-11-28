@@ -202,6 +202,7 @@ function CloudboardSidebar({
         badge: newLeadsCount || undefined,
         children: [
           { href: "/lead-list", label: "Leads", badge: newLeadsCount || undefined },
+          { href: "/clients", label: "Clients" },
           { href: "/proposals", label: "Proposals" },
           { href: "/sales-reports", label: "Lead Reports" },
         ],
@@ -346,7 +347,7 @@ function CloudboardSidebar({
       href: "/lead-list",
       label: "Leads & Sales",
       icon: Users,
-      active: ["/lead-list", "/proposals", "/funnel", "/sales-reports"].some((p) =>
+      active: ["/lead-list", "/clients", "/proposals", "/funnel", "/sales-reports"].some((p) =>
         pathname.startsWith(p)
       ),
       badgeDot: newLeadsCount > 0,

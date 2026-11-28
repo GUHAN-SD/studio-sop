@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { PhoneCall } from "lucide-react";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Phone,
@@ -18,6 +19,7 @@ import {
   UserPlus,
   FolderPlus,
   MoreHorizontal,
+  MoreVertical,
   Pencil,
   Trash2,
   XCircle,
@@ -155,6 +157,54 @@ function sourceTone(src: string): "violet" | "info" | "ok" | "brand" | "neutral"
           : "neutral";
 }
 
+function sourceChipStyle(src: string): { pill: string; dot: string } {
+  const t = (src || "").toLowerCase();
+  if (t.includes("insta")) {
+    return {
+      pill: "border-pink-200 bg-pink-50 text-pink-700 hover:border-pink-300",
+      dot: "bg-pink-500",
+    };
+  }
+  if (t.includes("face") || t.includes("meta") || t.includes("fb")) {
+    return {
+      pill: "border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300",
+      dot: "bg-blue-500",
+    };
+  }
+  if (t.includes("google") || t.includes("sheet")) {
+    return {
+      pill: "border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300",
+      dot: "bg-amber-500",
+    };
+  }
+  if (t.includes("web") || t.includes("site") || t.includes("inquiry")) {
+    return {
+      pill: "border-sky-200 bg-sky-50 text-sky-700 hover:border-sky-300",
+      dot: "bg-sky-500",
+    };
+  }
+  if (t.includes("refer")) {
+    return {
+      pill: "border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-300",
+      dot: "bg-emerald-500",
+    };
+  }
+  return {
+    pill: "border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-300",
+    dot: "bg-violet-500",
+  };
+}
+
+function sourceShortLabel(src: string): string {
+  const t = (src || "").toLowerCase();
+  if (t.includes("insta")) return "Insta";
+  if (t.includes("face") || t.includes("meta") || t.includes("fb")) return "Meta";
+  if (t.includes("google") || t.includes("sheet")) return "Google";
+  if (t.includes("refer")) return "Ref";
+  if (t.includes("web") || t.includes("site") || t.includes("inquiry")) return "Web";
+  return "Manual";
+}
+
 function LeadListContent() {
   const s = useStore();
   const router = useRouter();
@@ -180,7 +230,48 @@ function LeadListContent() {
   const [newCampDate, setNewCampDate] = React.useState(TODAY);
   const [campDates, setCampDates] = React.useState<Record<string, string>>({});
   const [allDates, setAllDates] = React.useState(false);
+  const [sortField, setSortField] = React.useState<"created" | "event" | "followup">("created");
   const [dateSort, setDateSort] = React.useState<"old" | "new">("old");
+  const toggleDateSort = (field: "created" | "event" | "followup") => {
+    if (sortField === field) {
+      setDateSort((prev) => (prev === "old" ? "new" : "old"));
+    } else {
+      setSortField(field);
+      setDateSort("old");
+    }
+  };
+  const [openMenu, setOpenMenu] = React.useState<"source" | "campaign" | "status" | "actions" | null>(null);
+  const [selectedSources, setSelectedSources] = React.useState<
+    ("meta" | "google" | "website" | "referral" | "manual")[]
+  >(() =>
+    ["meta", "google", "website", "referral", "manual"].includes(sourceParam)
+      ? [sourceParam as "meta" | "google" | "website" | "referral" | "manual"]
+      : []
+  );
+  const [selectedCampaigns, setSelectedCampaigns] = React.useState<string[]>([]);
+  const [selectedStatuses, setSelectedStatuses] = React.useState<
+    ("New" | "Contacted" | "Quoted" | "In Discussion" | "Booked" | "Rejected")[]
+  >([]);
+  const filterBarRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!openMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest(`[data-dropdown-root="${openMenu}"]`)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenu(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
 
   // Stage state (default to "leads" so Pipeline Stages: Leads is always selected by default, or restore from URL when returning from Create Quotation)
   const stageParam = searchParams.get("stage");
@@ -188,7 +279,7 @@ function LeadListContent() {
   const awarenessTabParam = searchParams.get("awarenessTab") as "clients" | "quotation" | null;
   const interestedTabParam = searchParams.get("interestedTab") as "waiting" | "not_interested" | "all" | null;
 
-  const [selectedStage, setSelectedStage] = React.useState<string>(stageParam || "leads");
+  const [selectedStage, setSelectedStage] = React.useState<string>(stageParam || "all");
   const [interestedTab, setInterestedTab] = React.useState<"waiting" | "not_interested" | "all">(interestedTabParam || "all");
   const [awarenessTab, setAwarenessTab] = React.useState<"clients" | "quotation">(awarenessTabParam || "clients");
   const [leadsStatusFilter, setLeadsStatusFilter] = React.useState<"all" | "new" | "awareness" | "interested" | "booked">("all");
@@ -198,10 +289,19 @@ function LeadListContent() {
   const [fyStartYear, setFyStartYear] = React.useState<number>(2026);
   const [refStatusFilter, setRefStatusFilter] = React.useState<string>("all");
 
-  // Whenever source channel changes (All Leads, Google Ads, Website Ads, Manual), default Pipeline Stage to "leads" unless a specific stage is requested in URL
+  // Whenever source channel changes, sync selectedSources from URL param
   React.useEffect(() => {
-    setSelectedStage(stageParam || "leads");
+    setSelectedStage(stageParam || "all");
+    setSelectedStatuses([]);
+    setSelectedSources(
+      ["meta", "google", "website", "referral", "manual"].includes(sourceParam)
+        ? [sourceParam as "meta" | "google" | "website" | "referral" | "manual"]
+        : []
+    );
     setSelectedCampaign(campaignParam || "all");
+    setSelectedCampaigns(
+      campaignParam && campaignParam !== "all" ? [campaignParam] : []
+    );
     if (awarenessTabParam) setAwarenessTab(awarenessTabParam);
     if (interestedTabParam) setInterestedTab(interestedTabParam);
     setRefStatusFilter("all");
@@ -255,10 +355,6 @@ function LeadListContent() {
   const [newCampEnd, setNewCampEnd] = React.useState("");
   const [newCampSpend, setNewCampSpend] = React.useState("");
 
-  // Calendar popover
-  const [calOpen, setCalOpen] = React.useState(false);
-  const calRef = React.useRef<HTMLDivElement>(null);
-
   // Load custom and deleted campaigns from localStorage
   React.useEffect(() => {
     try {
@@ -276,16 +372,6 @@ function LeadListContent() {
       // ignore
     }
   }, []);
-
-  // Sync click-outside for calendar
-  React.useEffect(() => {
-    if (!calOpen) return;
-    const h = (e: MouseEvent) => {
-      if (calRef.current && !calRef.current.contains(e.target as Node)) setCalOpen(false);
-    };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [calOpen]);
 
   // Combine campaign names and filter out deleted ones (leads with existing campaign are always preserved)
   const allCampaignNames = React.useMemo(() => {
@@ -379,15 +465,25 @@ function LeadListContent() {
     toast(`Campaign "${campName}" deleted`);
   };
 
-  // Filter leads by source
-  const filterBySource = (l: Lead) => {
-    if (!sourceParam || sourceParam === "all") return true;
+  // Helper to classify each lead's source channel
+  const sourceChannelOf = (
+    l: Lead
+  ): "meta" | "google" | "website" | "referral" | "manual" => {
     const src = (l.source || "").toLowerCase();
-    if (sourceParam === "meta") return /meta|insta|fb|facebook/i.test(src);
-    if (sourceParam === "google") return /google|sheet/i.test(src);
-    if (sourceParam === "website") return /web|inquiry|site/i.test(src);
-    if (sourceParam === "manual") return !/meta|insta|fb|facebook|google|sheet|web|inquiry|site/i.test(src);
-    return true;
+    if (/meta|insta|fb|facebook/i.test(src)) return "meta";
+    if (/google|sheet/i.test(src)) return "google";
+    if (/web|inquiry|site/i.test(src)) return "website";
+    if (/refer/i.test(src)) return "referral";
+    return "manual";
+  };
+
+  // Filter leads by multi-select sources (or URL sourceParam)
+  const filterBySource = (l: Lead) => {
+    if (selectedSources.length > 0) {
+      return selectedSources.includes(sourceChannelOf(l));
+    }
+    if (!sourceParam || sourceParam === "all") return true;
+    return sourceChannelOf(l) === sourceParam;
   };
 
   // Hide Campaign pills and Campaign Name column for Website Ads, Manual, and Referral
@@ -405,16 +501,20 @@ function LeadListContent() {
     }
     return c;
   }, [filteredSourceLeads]);
-  const monthCount = filteredSourceLeads.filter((l) => cameOn(l).startsWith(monthPrefix)).length;
 
   // Filter by date
   const dateFilteredLeads = filteredSourceLeads.filter((l) =>
     range.kind === "all" ? true : range.kind === "month" ? cameOn(l).startsWith(monthPrefix) : cameOn(l) === range.date
   );
 
-  // Leads filtered by active campaign
+  // Leads filtered by active campaign(s)
   const campaignFilteredLeads = dateFilteredLeads.filter((l) => {
-    if (!showCampaigns || selectedCampaign === "all") return true;
+    if (!showCampaigns) return true;
+    if (selectedCampaigns.length > 0) {
+      const camp = l.campaign || "Campaign 1";
+      return selectedCampaigns.includes(camp);
+    }
+    if (selectedCampaign === "all") return true;
     const camp = l.campaign || "Campaign 1";
     return camp === selectedCampaign;
   });
@@ -444,10 +544,39 @@ function LeadListContent() {
     (l) => l.funnel?.status === "asked_quote" || Boolean(l.funnel?.quotation)
   ).length;
 
-  // Final list filtered by selected stage & search query
+  // Helper to map each lead to its Status filter key
+  const statusFilterKeyOf = (
+    l: Lead
+  ): "New" | "Contacted" | "Quoted" | "In Discussion" | "Booked" | "Rejected" => {
+    const ds = deriveDetailStatus(l);
+    if (ds === "Booking Confirmed" || ds === "Completed") return "Booked";
+    if (ds === "Lost" || ds === "Cancelled") return "Rejected";
+    return ds;
+  };
+
+  // Final list filtered by selected statuses / stage & search query
   const list = campaignFilteredLeads
     .filter((l) => {
+      if (selectedStatuses.length > 0) {
+        return selectedStatuses.includes(statusFilterKeyOf(l));
+      }
       if (selectedStage === "all") return true;
+      const ds = deriveDetailStatus(l);
+      if (selectedStage.startsWith("detail:")) {
+        return ds === selectedStage.slice(7);
+      }
+      if (selectedStage === "open") {
+        return ["New", "Contacted", "Quoted", "In Discussion"].includes(ds);
+      }
+      if (selectedStage === "closed") {
+        return ["Booking Confirmed", "Completed", "Lost", "Cancelled"].includes(ds);
+      }
+      if (selectedStage === "booked") {
+        return ["Booking Confirmed", "Completed"].includes(ds);
+      }
+      if (selectedStage === "not_interest") {
+        return ["Lost", "Cancelled"].includes(ds);
+      }
       const st = resolveLeadStage(l, s.projects);
       if (selectedStage === "leads") {
         if (leadsStatusFilter === "new") return st === "leads";
@@ -489,7 +618,37 @@ function LeadListContent() {
         camp.includes(t)
       );
     })
-    .sort((a, b) => (dateSort === "old" ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt)));
+    .sort((a, b) => {
+      if (sortField === "event") {
+        const ea = a.eventStartDate || a.events[0]?.date || "";
+        const eb = b.eventStartDate || b.events[0]?.date || "";
+        if (!ea && !eb) return 0;
+        if (!ea) return 1;
+        if (!eb) return -1;
+        const ta = Date.parse(ea) || 0;
+        const tb = Date.parse(eb) || 0;
+        return dateSort === "old" ? ta - tb : tb - ta;
+      }
+      if (sortField === "followup") {
+        const getFu = (x: Lead) =>
+          x.followUps
+            ?.filter((f) => !f.done)
+            .sort((m, n) => m.date.localeCompare(n.date))[0]?.date ||
+          x.followUpAt ||
+          "";
+        const fa = getFu(a);
+        const fb = getFu(b);
+        if (!fa && !fb) return 0;
+        if (!fa) return 1;
+        if (!fb) return -1;
+        const ta = Date.parse(fa) || 0;
+        const tb = Date.parse(fb) || 0;
+        return dateSort === "old" ? ta - tb : tb - ta;
+      }
+      const ta = Date.parse(a.createdAt || "") || 0;
+      const tb = Date.parse(b.createdAt || "") || 0;
+      return dateSort === "old" ? ta - tb : tb - ta;
+    });
 
   // Calendar dates setup
   const first = new Date(y, m, 1).getDay();
@@ -800,7 +959,7 @@ function LeadListContent() {
 
   return (
     <div className="omni-surface min-h-screen pb-10 text-[var(--omni-ink)]">
-      {/* 1. Flush Omni Top Bar + Page Title & Toolbar */}
+      {/* 1. Flush Omni Top Bar + Page Title & Toolbar (Quotations & Lead Reports in right corner) */}
       <CloudboardLeadsHeader
         title={pageInfo.title}
         subtitle={pageInfo.subtitle}
@@ -809,510 +968,738 @@ function LeadListContent() {
         icon={<OmniPrismMark size={19} />}
         actions={
           <>
-            <Link href="/lead-list/sources" className={CLOUDBOARD_BTN_SECONDARY}>
-              <Sheet size={14} className="text-[#8D1FE4]" />
-              <span>Fetch from Sheet</span>
+            <Link href="/proposals" className={CLOUDBOARD_BTN_SECONDARY}>
+              <FileText size={14} className="text-[#8D1FE4]" />
+              <span>Quotations</span>
+              <span className="rounded-full bg-black/5 px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--omni-ink)] tabular">
+                {s.proposals.length}
+              </span>
             </Link>
-            {showCampaigns && (
-              <button
-                type="button"
-                onClick={() => setCampModal(true)}
-                className={CLOUDBOARD_BTN_SECONDARY}
-              >
-                <FolderPlus size={14} className="text-[#8D1FE4]" />
-                <span>Add Campaign</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setDateSort(dateSort === "old" ? "new" : "old")}
-              className={CLOUDBOARD_BTN_SECONDARY}
-            >
-              <ArrowUpDown size={14} className="text-[#8D1FE4]" />
-              <span>Date: {dateSort === "old" ? "Oldest first" : "Newest first"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setAllDates(true)}
-              className="omni-btn-dark inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 text-xs font-semibold"
-            >
-              <CalendarDays size={14} />
-              <span>All Dates{range.kind !== "all" ? ` · ${label}` : ""}</span>
-            </button>
+            <Link href="/sales-reports" className={CLOUDBOARD_BTN_SECONDARY}>
+              <BarChart3 size={14} className="text-[#8D1FE4]" />
+              <span>Lead Reports</span>
+            </Link>
           </>
         }
       />
 
       {/* Main Padded Omni Canvas */}
-      <div className="space-y-5 px-5 pt-5 sm:px-8">
-        <LeadsSalesNav />
+      <div className="space-y-2.5 px-5 pt-3 sm:px-8">
+        {/* 2. Ultra-Compact Single-Row All Leads, Campaigns, Status, Dates & Search Panel */}
+        <div ref={filterBarRef} className="relative z-30 space-y-1.5">
+          <div className="omni-card relative z-30 flex flex-wrap items-center gap-2 rounded-[18px] px-3.5 py-2">
+            {/* Far Left: All Leads (Source Channels) Multi-Select Checkbox Dropdown */}
+            {(() => {
+              type SrcKey = "meta" | "google" | "website" | "referral" | "manual";
+              const SOURCE_OPTIONS: { key: SrcKey; label: string }[] = [
+                { key: "meta", label: "Meta Ads" },
+                { key: "google", label: "Google Ads" },
+                { key: "website", label: "Website Ads" },
+                { key: "referral", label: "Referral" },
+                { key: "manual", label: "Manual" },
+              ];
+              const isAllSources =
+                selectedSources.length === 0 ||
+                selectedSources.length === SOURCE_OPTIONS.length;
+              const matchedSourceCount = isAllSources
+                ? allLeads.length
+                : allLeads.filter((l) => selectedSources.includes(sourceChannelOf(l))).length;
+              const srcButtonLabel = isAllSources
+                ? "All Leads"
+                : selectedSources.length === 1
+                  ? SOURCE_OPTIONS.find((o) => o.key === selectedSources[0])?.label ?? "Leads"
+                  : `Leads (${selectedSources.length})`;
 
-        {/* 2. Omni Frosted Campaigns, Stage Pills & Search Panel */}
-        <div className="omni-card space-y-4 rounded-[24px] p-5">
-          {/* Level 1: Campaign Pills + Total Enquiries + Add Lead */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--omni-line)] pb-3.5">
-            {showCampaigns ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--omni-muted)]">
-                  Campaign:
-                </span>
+              const toggleSourceKey = (k: SrcKey) => {
+                setSelectedSources((prev) =>
+                  prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]
+                );
+              };
 
-                {/* All Campaigns */}
-                <button
-                  type="button"
-                  onClick={() => setSelectedCampaign("all")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-all",
-                    selectedCampaign === "all"
-                      ? "omni-btn-dark"
-                      : "omni-pill text-[var(--omni-muted)] hover:text-[var(--omni-ink)]"
-                  )}
-                >
-                  <span>All Campaigns</span>
-                  <span
+              return (
+                <div data-dropdown-root="source" className="relative w-[172px] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(openMenu === "source" ? null : "source")}
                     className={cn(
-                      "rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold tabular",
-                      selectedCampaign === "all"
-                        ? "bg-white/20 text-white"
-                        : "bg-black/5 text-[var(--omni-ink)]"
+                      "inline-flex h-[36px] w-full items-center justify-between gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-all",
+                      !isAllSources
+                        ? "omni-btn-dark"
+                        : "omni-pill text-[var(--omni-ink)] hover:border-[#8D1FE4]/40"
                     )}
                   >
-                    {dateFilteredLeads.length}
-                  </span>
-                </button>
-
-                {/* Dynamic Campaign Pills */}
-                {allCampaignNames.map((camp) => {
-                  const count = dateFilteredLeads.filter(
-                    (l) => (l.campaign || "Campaign 1") === camp
-                  ).length;
-                  const active = selectedCampaign === camp;
-                  return (
-                    <div key={camp} className="inline-flex items-center">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedCampaign(camp)}
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Users
+                        size={14}
                         className={cn(
-                          "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 pr-2.5 text-[12.5px] font-semibold transition-all",
-                          active
-                            ? "omni-btn-dark"
-                            : "omni-pill text-[var(--omni-muted)] hover:text-[var(--omni-ink)]"
+                          "shrink-0",
+                          !isAllSources ? "text-white" : "text-[#8D1FE4]"
+                        )}
+                      />
+                      <span className="truncate">{srcButtonLabel}</span>
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold tabular",
+                          !isAllSources
+                            ? "bg-white/20 text-white"
+                            : "bg-black/5 text-[var(--omni-ink)]"
                         )}
                       >
-                        <span className="whitespace-nowrap">{camp}</span>
+                        {matchedSourceCount}
+                      </span>
+                      <ChevronDown
+                        size={14}
+                        className={cn(
+                          "opacity-80 transition-transform",
+                          openMenu === "source" && "rotate-180"
+                        )}
+                      />
+                    </span>
+                  </button>
+
+                  {openMenu === "source" && (
+                    <div className="absolute left-0 right-0 top-full z-[90] mt-2 w-full rounded-2xl border border-[rgb(var(--line))] bg-[rgb(var(--card))] p-1.5 shadow-[0_18px_42px_-10px_rgba(17,19,24,0.32)]">
+                      {/* All Leads */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSources([])}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-[13px] font-semibold transition",
+                          isAllSources
+                            ? "bg-[#111318] text-white"
+                            : "text-[var(--omni-ink)] hover:bg-black/5"
+                        )}
+                      >
+                        <span>All Leads</span>
                         <span
                           className={cn(
-                            "rounded-full px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular",
-                            active
+                            "rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold tabular",
+                            isAllSources
                               ? "bg-white/20 text-white"
                               : "bg-black/5 text-[var(--omni-ink)]"
                           )}
                         >
-                          {count}
-                        </span>
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          title={`Delete ${camp}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setCampToDelete(camp);
-                          }}
-                          className={cn(
-                            "ml-0.5 -mr-0.5 rounded-full p-0.5 transition-colors hover:scale-110",
-                            active
-                              ? "text-white/70 hover:text-white"
-                              : "text-[var(--omni-muted)] hover:text-rose-600"
-                          )}
-                        >
-                          <Trash2 size={11} />
+                          {allLeads.length}
                         </span>
                       </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="text-[12.5px] font-medium text-[var(--omni-muted)]">
-                Showing{" "}
-                <b className="font-mono font-semibold text-[var(--omni-ink)] tabular">
-                  {filteredSourceLeads.length}
-                </b>{" "}
-                enquiries in this channel
-              </div>
-            )}
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="omni-pill whitespace-nowrap rounded-full px-4 py-2 text-[12px] font-semibold text-[var(--omni-ink)]">
-                Total Enquiries:{" "}
-                <b className="font-mono font-bold text-[#7C3AED] tabular">
+                      <div className="my-1 border-t border-[rgb(var(--line))]" />
+
+                      {/* Source Channels with Checkboxes */}
+                      <div className="space-y-0.5">
+                        {SOURCE_OPTIONS.map((opt) => {
+                          const checked = selectedSources.includes(opt.key);
+                          const cnt = allLeads.filter(
+                            (l) => sourceChannelOf(l) === opt.key
+                          ).length;
+                          return (
+                            <label
+                              key={opt.key}
+                              className={cn(
+                                "flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-[12.5px] font-medium transition",
+                                checked
+                                  ? "bg-[#EFE7FA]/75 text-[#7C3AED]"
+                                  : "text-[var(--omni-ink)] hover:bg-black/5"
+                              )}
+                            >
+                              <span className="inline-flex min-w-0 items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleSourceKey(opt.key)}
+                                  className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded accent-[#8D1FE4]"
+                                />
+                                <span className="truncate">{opt.label}</span>
+                              </span>
+                              <span className="rounded-full bg-black/5 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[var(--omni-ink)] tabular">
+                                {cnt}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Multi-Select Checkbox Campaign Dropdown */}
+            {showCampaigns ? (
+              (() => {
+                const isAllCampaigns =
+                  selectedCampaigns.length === 0 ||
+                  selectedCampaigns.length === allCampaignNames.length;
+                const matchedCampCount = isAllCampaigns
+                  ? dateFilteredLeads.length
+                  : dateFilteredLeads.filter((l) =>
+                      selectedCampaigns.includes(l.campaign || "Campaign 1")
+                    ).length;
+                const campButtonLabel = isAllCampaigns
+                  ? "All Campaigns"
+                  : selectedCampaigns.length === 1
+                    ? selectedCampaigns[0]
+                    : `Campaigns (${selectedCampaigns.length})`;
+
+                const toggleCampaignKey = (camp: string) => {
+                  setSelectedCampaign("all");
+                  setSelectedCampaigns((prev) =>
+                    prev.includes(camp)
+                      ? prev.filter((x) => x !== camp)
+                      : [...prev, camp]
+                  );
+                };
+
+                return (
+                  <div data-dropdown-root="campaign" className="relative w-[184px] shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenu(openMenu === "campaign" ? null : "campaign")}
+                      className={cn(
+                        "inline-flex h-[36px] w-full items-center justify-between gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-all",
+                        !isAllCampaigns
+                          ? "omni-btn-dark"
+                          : "omni-pill text-[var(--omni-ink)] hover:border-[#8D1FE4]/40"
+                      )}
+                    >
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <Megaphone
+                          size={13}
+                          className={cn(
+                            "shrink-0",
+                            !isAllCampaigns ? "text-white" : "text-[#8D1FE4]"
+                          )}
+                        />
+                        <span className="truncate">{campButtonLabel}</span>
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold tabular",
+                            !isAllCampaigns
+                              ? "bg-white/20 text-white"
+                              : "bg-black/5 text-[var(--omni-ink)]"
+                          )}
+                        >
+                          {matchedCampCount}
+                        </span>
+                        <ChevronDown
+                          size={14}
+                          className={cn(
+                            "opacity-80 transition-transform",
+                            openMenu === "campaign" && "rotate-180"
+                          )}
+                        />
+                      </span>
+                    </button>
+
+                    {openMenu === "campaign" && (
+                      <div className="absolute left-0 right-0 top-full z-[90] mt-2 w-full rounded-2xl border border-[rgb(var(--line))] bg-[rgb(var(--card))] p-1.5 shadow-[0_18px_42px_-10px_rgba(17,19,24,0.32)]">
+                        {/* All Campaigns */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCampaign("all");
+                            setSelectedCampaigns([]);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-[13px] font-semibold transition",
+                            isAllCampaigns
+                              ? "bg-[#111318] text-white"
+                              : "text-[var(--omni-ink)] hover:bg-black/5"
+                          )}
+                        >
+                          <span>All Campaigns</span>
+                          <span
+                            className={cn(
+                              "rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold tabular",
+                              isAllCampaigns
+                                ? "bg-white/20 text-white"
+                                : "bg-black/5 text-[var(--omni-ink)]"
+                            )}
+                          >
+                            {dateFilteredLeads.length}
+                          </span>
+                        </button>
+
+                        <div className="my-1 border-t border-[rgb(var(--line))]" />
+
+                        {/* Campaigns with Checkboxes (no search bar, no delete icon) */}
+                        <div className="max-h-[220px] space-y-0.5 overflow-y-auto">
+                          {allCampaignNames.map((camp) => {
+                            const count = dateFilteredLeads.filter(
+                              (l) => (l.campaign || "Campaign 1") === camp
+                            ).length;
+                            const checked = selectedCampaigns.includes(camp);
+                            return (
+                              <label
+                                key={camp}
+                                className={cn(
+                                  "flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-[12.5px] font-medium transition",
+                                  checked
+                                    ? "bg-[#EFE7FA]/75 text-[#7C3AED]"
+                                    : "text-[var(--omni-ink)] hover:bg-black/5"
+                                )}
+                              >
+                                <span className="inline-flex min-w-0 items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleCampaignKey(camp)}
+                                    className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded accent-[#8D1FE4]"
+                                  />
+                                  <span className="truncate">{camp}</span>
+                                </span>
+                                <span className="rounded-full bg-black/5 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[var(--omni-ink)] tabular">
+                                  {count}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
+              <div className="shrink-0 border-r border-[var(--omni-line)] pr-3 text-[13px] font-medium text-[var(--omni-muted)]">
+                Enquiries:{" "}
+                <b className="font-mono font-semibold text-[var(--omni-ink)] tabular">
                   {filteredSourceLeads.length}
                 </b>
               </div>
+            )}
+
+            {/* Center: Single Multi-Select Status Dropdown (All, Open + children, Closed + children with checkboxes) */}
+            {(() => {
+              type SKey =
+                | "New"
+                | "Contacted"
+                | "Quoted"
+                | "In Discussion"
+                | "Booked"
+                | "Rejected";
+              const OPEN_KEYS: SKey[] = ["New", "Contacted", "Quoted", "In Discussion"];
+              const CLOSED_KEYS: SKey[] = ["Booked", "Rejected"];
+              const ALL_KEYS: SKey[] = [...OPEN_KEYS, ...CLOSED_KEYS];
+
+              const countByKey = (k: SKey) =>
+                campaignFilteredLeads.filter((l) => statusFilterKeyOf(l) === k).length;
+
+              const openCount = campaignFilteredLeads.filter((l) =>
+                OPEN_KEYS.includes(statusFilterKeyOf(l))
+              ).length;
+              const closedCount = campaignFilteredLeads.filter((l) =>
+                CLOSED_KEYS.includes(statusFilterKeyOf(l))
+              ).length;
+              const allCount = campaignFilteredLeads.length;
+
+              const isAllChecked =
+                selectedStatuses.length === 0 ||
+                selectedStatuses.length === ALL_KEYS.length;
+              const isAllOpenChecked = OPEN_KEYS.every((k) =>
+                selectedStatuses.includes(k)
+              );
+              const isAllClosedChecked = CLOSED_KEYS.every((k) =>
+                selectedStatuses.includes(k)
+              );
+
+              const toggleKey = (k: SKey) => {
+                setSelectedStage("all");
+                setSelectedStatuses((prev) =>
+                  prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]
+                );
+              };
+
+              const toggleGroup = (keys: SKey[]) => {
+                setSelectedStage("all");
+                setSelectedStatuses((prev) => {
+                  const allIn = keys.every((k) => prev.includes(k));
+                  if (allIn) {
+                    return prev.filter((k) => !keys.includes(k));
+                  }
+                  return Array.from(new Set([...prev, ...keys]));
+                });
+              };
+
+              const matchedCount = isAllChecked
+                ? allCount
+                : campaignFilteredLeads.filter((l) =>
+                    selectedStatuses.includes(statusFilterKeyOf(l))
+                  ).length;
+
+              const isExactOpen =
+                selectedStatuses.length === OPEN_KEYS.length && isAllOpenChecked;
+              const isExactClosed =
+                selectedStatuses.length === CLOSED_KEYS.length && isAllClosedChecked;
+
+              const statusMeta = isAllChecked
+                ? { label: "Status · All", count: allCount, active: false }
+                : isExactOpen
+                  ? { label: "Status · Open", count: openCount, active: true }
+                  : isExactClosed
+                    ? { label: "Status · Closed", count: closedCount, active: true }
+                    : selectedStatuses.length === 1
+                      ? {
+                          label: `Status · ${selectedStatuses[0]}`,
+                          count: matchedCount,
+                          active: true,
+                        }
+                      : {
+                          label: `Status (${selectedStatuses.length})`,
+                          count: matchedCount,
+                          active: true,
+                        };
+
+              return (
+                <div data-dropdown-root="status" className="relative w-[195px] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(openMenu === "status" ? null : "status")}
+                    className={cn(
+                      "inline-flex h-[36px] w-full items-center justify-between gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-all",
+                      statusMeta.active
+                        ? "omni-btn-dark"
+                        : "omni-pill text-[var(--omni-ink)] hover:border-[#8D1FE4]/40"
+                    )}
+                  >
+                    <span className="truncate">{statusMeta.label}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold tabular",
+                          statusMeta.active
+                            ? "bg-white/20 text-white"
+                            : "bg-black/5 text-[var(--omni-ink)]"
+                        )}
+                      >
+                        {statusMeta.count}
+                      </span>
+                      <ChevronDown
+                        size={14}
+                        className={cn(
+                          "opacity-80 transition-transform",
+                          openMenu === "status" && "rotate-180"
+                        )}
+                      />
+                    </span>
+                  </button>
+
+                  {openMenu === "status" && (
+                    <div className="absolute left-0 right-0 top-full z-[90] mt-2 w-full rounded-2xl border border-[rgb(var(--line))] bg-[rgb(var(--card))] p-1.5 shadow-[0_18px_42px_-10px_rgba(17,19,24,0.32)]">
+                      {/* 1. All */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedStage("all");
+                          setSelectedStatuses([]);
+                        }}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-[13px] font-semibold transition",
+                          isAllChecked
+                            ? "bg-[#111318] text-white"
+                            : "text-[var(--omni-ink)] hover:bg-black/5"
+                        )}
+                      >
+                        <span>All</span>
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold tabular",
+                            isAllChecked
+                              ? "bg-white/20 text-white"
+                              : "bg-black/5 text-[var(--omni-ink)]"
+                          )}
+                        >
+                          {allCount}
+                        </span>
+                      </button>
+
+                      <div className="my-1 border-t border-[rgb(var(--line))]" />
+
+                      {/* 2. Open Group with Checkbox */}
+                      <label
+                        className={cn(
+                          "flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-[13px] font-semibold transition",
+                          isAllOpenChecked
+                            ? "bg-[#EFE7FA]/75 text-[#7C3AED]"
+                            : "text-[var(--omni-ink)] hover:bg-black/5"
+                        )}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={isAllOpenChecked}
+                            onChange={() => toggleGroup(OPEN_KEYS)}
+                            className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded accent-[#8D1FE4]"
+                          />
+                          <span>Open</span>
+                        </span>
+                        <span className="rounded-full bg-black/5 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--omni-ink)] tabular">
+                          {openCount}
+                        </span>
+                      </label>
+
+                      {/* Open Children with Checkboxes */}
+                      <div className="mt-0.5 space-y-0.5 pl-2">
+                        {OPEN_KEYS.map((stName) => {
+                          const checked = selectedStatuses.includes(stName);
+                          const cnt = countByKey(stName);
+                          return (
+                            <label
+                              key={stName}
+                              className={cn(
+                                "flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-[12.5px] font-medium transition",
+                                checked
+                                  ? "bg-[#EFE7FA]/75 text-[#7C3AED]"
+                                  : "text-[var(--omni-ink)] hover:bg-black/5"
+                              )}
+                            >
+                              <span className="inline-flex min-w-0 items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleKey(stName)}
+                                  className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded accent-[#8D1FE4]"
+                                />
+                                <span className="truncate">{stName}</span>
+                              </span>
+                              <span className="rounded-full bg-black/5 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[var(--omni-ink)] tabular">
+                                {cnt}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+
+                      <div className="my-1 border-t border-[rgb(var(--line))]" />
+
+                      {/* 3. Closed Group with Checkbox */}
+                      <label
+                        className={cn(
+                          "flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-[13px] font-semibold transition",
+                          isAllClosedChecked
+                            ? "bg-[#EFE7FA]/75 text-[#7C3AED]"
+                            : "text-[var(--omni-ink)] hover:bg-black/5"
+                        )}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={isAllClosedChecked}
+                            onChange={() => toggleGroup(CLOSED_KEYS)}
+                            className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded accent-[#8D1FE4]"
+                          />
+                          <span>Closed</span>
+                        </span>
+                        <span className="rounded-full bg-black/5 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--omni-ink)] tabular">
+                          {closedCount}
+                        </span>
+                      </label>
+
+                      {/* Closed Children with Checkboxes */}
+                      <div className="mt-0.5 space-y-0.5 pl-2">
+                        {CLOSED_KEYS.map((stName) => {
+                          const checked = selectedStatuses.includes(stName);
+                          const cnt = countByKey(stName);
+                          return (
+                            <label
+                              key={stName}
+                              className={cn(
+                                "flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-[12.5px] font-medium transition",
+                                checked
+                                  ? "bg-[#EFE7FA]/75 text-[#7C3AED]"
+                                  : "text-[var(--omni-ink)] hover:bg-black/5"
+                              )}
+                            >
+                              <span className="inline-flex min-w-0 items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleKey(stName)}
+                                  className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded accent-[#8D1FE4]"
+                                />
+                                <span className="truncate">{stName}</span>
+                              </span>
+                              <span className="rounded-full bg-black/5 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[var(--omni-ink)] tabular">
+                                {cnt}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Right: All Dates + Search Bar + Vertical Three-Dots Actions Menu */}
+            <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
               <button
                 type="button"
                 onClick={() => {
-                  setEditLead(null);
-                  setLeadModalOpen(true);
+                  setOpenMenu(null);
+                  setAllDates(true);
                 }}
-                className={CLOUDBOARD_BTN_PRIMARY}
-              >
-                <UserPlus size={14} />
-                <span>+ Add Lead</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Level 2: Pipeline Stages Flow */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--omni-muted)]">
-                Pipeline Stages:
-              </span>
-              {selectedStage !== "all" ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedStage("all")}
-                  className="text-[12px] font-semibold text-[#8D1FE4] hover:underline"
-                >
-                  Clear stage filter (Show All Leads · {campaignFilteredLeads.length})
-                </button>
-              ) : (
-                <span className="text-[11.5px] font-medium text-[var(--omni-muted)]">
-                  Showing all leads — click any stage pill to filter
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <CloudboardPillTabs
-                value={activeMainStage}
-                onChange={(v) => {
-                  if (activeMainStage === v) {
-                    setSelectedStage("all");
-                    return;
-                  }
-                  if (v === "interested") {
-                    if (interestedTab === "waiting") setSelectedStage("waiting");
-                    else if (interestedTab === "not_interested")
-                      setSelectedStage("not_interest");
-                    else setSelectedStage("interested");
-                  } else if (v === "awareness") {
-                    setSelectedStage("awareness");
-                  } else {
-                    setSelectedStage(v);
-                  }
-                }}
-                tabs={[
-                  {
-                    value: "leads",
-                    label: "Leads",
-                    icon: <Users size={14} />,
-                    count: stageCounts["leads"] ?? 0,
-                  },
-                  {
-                    value: "awareness",
-                    label: "Awareness",
-                    icon: <Megaphone size={14} />,
-                    count: stageCounts["awareness"] ?? 0,
-                  },
-                  {
-                    value: "interested",
-                    label: "Interested",
-                    icon: <Heart size={14} />,
-                    count: allInterestedCount,
-                  },
-                  {
-                    value: "booked",
-                    label: "Booked",
-                    icon: <CalendarCheck size={14} />,
-                    count:
-                      (stageCounts["booked"] ?? 0) +
-                      (stageCounts["complete"] ?? 0),
-                  },
-                ]}
-              />
-            </div>
-
-            {/* Sub-tabs when Interested is active */}
-            {activeMainStage === "interested" && (
-              <div className="pt-0.5">
-                <CloudboardPillTabs
-                  value={interestedTab}
-                  onChange={(v) => {
-                    setInterestedTab(v as "all" | "waiting" | "not_interested");
-                    if (v === "waiting") setSelectedStage("waiting");
-                    else if (v === "not_interested")
-                      setSelectedStage("not_interest");
-                    else setSelectedStage("interested");
-                  }}
-                  tabs={[
-                    {
-                      value: "all",
-                      label: "All Interested",
-                      icon: <Users size={14} />,
-                      count: allInterestedCount,
-                    },
-                    {
-                      value: "waiting",
-                      label: "Waiting",
-                      icon: <Clock size={14} />,
-                      count: waitingCount,
-                    },
-                    {
-                      value: "not_interested",
-                      label: "Not interested",
-                      icon: <XCircle size={14} />,
-                      count: notInterestedCount,
-                    },
-                  ]}
-                />
-              </div>
-            )}
-
-            {/* Sub-tabs when Awareness is active */}
-            {activeMainStage === "awareness" && (
-              <div className="pt-0.5">
-                <CloudboardPillTabs
-                  value={awarenessTab}
-                  onChange={(v) => setAwarenessTab(v as "clients" | "quotation")}
-                  tabs={[
-                    {
-                      value: "clients",
-                      label: "Clients",
-                      icon: <Users size={14} />,
-                      count: stageCounts["awareness"] ?? 0,
-                    },
-                    {
-                      value: "quotation",
-                      label: "Quotation",
-                      icon: <FileText size={14} />,
-                      count: quoteAwarenessCount,
-                    },
-                  ]}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Dynamic Workflow Hint Bar in Omni Frosted Glass */}
-          {selectedStage === "leads" && (
-            <div className="omni-well flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs text-[var(--omni-ink)]">
-              <Users size={15} className="mt-0.5 shrink-0 text-[#8D1FE4]" />
-              <div>
-                <b>New enquiries:</b> Call the client from your phone, then update status.{" "}
-                <b>Contacted</b> moves them to <b>Awareness</b>; <b>Not attended</b> keeps them here for follow-up.
-              </div>
-            </div>
-          )}
-          {selectedStage === "awareness" && awarenessTab === "clients" && (
-            <div className="omni-well flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs text-[var(--omni-ink)]">
-              <Megaphone size={15} className="mt-0.5 shrink-0 text-[#8D1FE4]" />
-              <div>
-                <b>Awareness:</b> Clients you have talked to. Click <b>Create Quotation</b> to build or upload quote PDF, enter amount ₹, and set validity.
-              </div>
-            </div>
-          )}
-          {selectedStage === "awareness" && awarenessTab === "quotation" && (
-            <div className="omni-well flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs text-[var(--omni-ink)]">
-              <FileText size={15} className="mt-0.5 shrink-0 text-[#8D1FE4]" />
-              <div>
-                <b>Quotation requests:</b> Upload quotation PDF and mark it <b>Sent</b> — the client then moves to <b>Interested</b> automatically.
-              </div>
-            </div>
-          )}
-          {(selectedStage === "interested" ||
-            selectedStage === "waiting" ||
-            selectedStage === "interest") && (
-              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-xs text-amber-950 backdrop-blur-md">
-                <Clock size={15} className="mt-0.5 shrink-0 text-amber-600" />
-                <div>
-                  <b>Waiting for client decision:</b> Quotation sent to client. Set advance amount, monitor expiry dates, and mark <b>Booking Confirmed</b> when confirmed.
-                </div>
-              </div>
-            )}
-          {selectedStage === "not_interest" && (
-            <div className="omni-well flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs text-[var(--omni-muted)]">
-              <XCircle size={15} className="mt-0.5 shrink-0 text-rose-500" />
-              <div>
-                <b>Not interested / Rejected:</b> Enquiries where client said no or pricing didn&apos;t match. You can restore or move them back to earlier stages anytime.
-              </div>
-            </div>
-          )}
-          {(selectedStage === "booked" || selectedStage === "complete") && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200/80 bg-[#E3F7ED]/70 px-4 py-3 text-xs text-[#0F766E] backdrop-blur-md">
-              <CalendarCheck size={15} className="mt-0.5 shrink-0 text-[#0F766E]" />
-              <div>
-                <b>Booked projects:</b> Confirmed bookings with advances. Manage crew, timeline and delivery in <b>Projects</b>.
-              </div>
-            </div>
-          )}
-
-          {/* Date Filter & Search Row */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            {/* Calendar Picker */}
-            <div className="relative" ref={calRef}>
-              <button
-                type="button"
-                onClick={() => setCalOpen((o) => !o)}
-                aria-expanded={calOpen}
                 className={cn(
-                  "inline-flex h-[42px] items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-all",
-                  range.kind === "all"
-                    ? "omni-pill text-[var(--omni-ink)] hover:border-[#8D1FE4]/40"
-                    : "omni-btn-dark"
+                  "inline-flex h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition-all",
+                  range.kind !== "all"
+                    ? "omni-btn-dark"
+                    : "omni-pill text-[var(--omni-ink)] hover:border-[#8D1FE4]/40"
                 )}
               >
-                <CalendarDays size={16} className={range.kind === "all" ? "text-[#8D1FE4]" : "text-white"} />
-                <span>{label}</span>
+                <CalendarDays
+                  size={14}
+                  className={range.kind !== "all" ? "text-white" : "text-[#8D1FE4]"}
+                />
+                <span>All Dates{range.kind !== "all" ? ` · ${label}` : ""}</span>
               </button>
 
-              {calOpen && (
-                <div className="omni-card absolute left-0 top-full z-40 mt-2 w-[312px] rounded-[24px] p-4">
-                  <div className="mb-3 flex items-center gap-2">
-                    <CalendarDays size={16} className="text-[#8D1FE4]" />
-                    <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--omni-muted)]">
-                      Filter by date
-                    </span>
-                  </div>
-                  <div className="mb-3 flex items-center gap-1.5">
+              <div className="relative flex-1 sm:w-[210px] lg:w-[235px]">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--omni-muted)]"
+                />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search leads..."
+                  className="h-[36px] w-full rounded-full border pl-9 pr-3.5 text-[13px] font-medium outline-none transition"
+                />
+              </div>
+
+              {/* Vertical Three Dots Menu (Add Lead, Add Campaign, Fetch from Sheet) */}
+              <div data-dropdown-root="actions" className="relative shrink-0">
+                <button
+                  type="button"
+                  aria-label="More actions"
+                  title="More actions"
+                  onClick={() => setOpenMenu(openMenu === "actions" ? null : "actions")}
+                  className={cn(
+                    "inline-flex h-[36px] w-[36px] items-center justify-center rounded-full transition-all",
+                    openMenu === "actions"
+                      ? "omni-btn-dark"
+                      : "omni-pill text-[var(--omni-ink)] hover:border-[#8D1FE4]/40"
+                  )}
+                >
+                  <MoreVertical size={16} />
+                </button>
+
+                {openMenu === "actions" && (
+                  <div className="absolute right-0 top-full z-[90] mt-2 min-w-[210px] rounded-2xl border border-[rgb(var(--line))] bg-[rgb(var(--card))] p-1.5 shadow-[0_18px_42px_-10px_rgba(17,19,24,0.32)]">
                     <button
                       type="button"
-                      onClick={() => shift(-1)}
-                      aria-label="Previous month"
-                      className="rounded-full p-2 text-[var(--omni-muted)] hover:bg-white/80 hover:text-[var(--omni-ink)]"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        setEditLead(null);
+                        setLeadModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-[13.5px] font-semibold text-[var(--omni-ink)] transition hover:bg-black/5"
                     >
-                      <ChevronLeft size={16} />
+                      <UserPlus size={15} className="text-[#8D1FE4]" />
+                      <span>Add Lead</span>
                     </button>
-                    <Select
-                      value={String(m)}
-                      onChange={(e) => setM(Number(e.target.value))}
-                      aria-label="Month"
-                    >
-                      {MONTHS.map((n, i) => (
-                        <option key={n} value={i}>
-                          {n}
-                        </option>
-                      ))}
-                    </Select>
-                    <Select
-                      value={String(y)}
-                      onChange={(e) => setY(Number(e.target.value))}
-                      aria-label="Year"
-                    >
-                      {years.map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </Select>
-                    <button
-                      type="button"
-                      onClick={() => shift(1)}
-                      aria-label="Next month"
-                      className="rounded-full p-2 text-[var(--omni-muted)] hover:bg-white/80 hover:text-[var(--omni-ink)]"
-                    >
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-7 gap-1 text-center">
-                    {DAYS.map((d) => (
-                      <div
-                        key={d}
-                        className="py-1 text-[11px] font-semibold text-[var(--omni-muted)]"
+
+                    {showCampaigns && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setCampModal(true);
+                        }}
+                        className="mt-0.5 flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-[13.5px] font-semibold text-[var(--omni-ink)] transition hover:bg-black/5"
                       >
-                        {d}
-                      </div>
-                    ))}
-                    {cells.map((d, i) => {
-                      if (!d) return <div key={`e${i}`} />;
-                      const k = keyOf(y, m, d);
-                      const n = perDay[k] ?? 0;
-                      const on = range.kind === "day" && range.date === k;
-                      return (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() =>
-                            setRange(on ? { kind: "all" } : { kind: "day", date: k })
-                          }
-                          aria-pressed={on}
-                          className={cn(
-                            "relative flex h-10 flex-col items-center justify-center rounded-xl text-[13px] transition-colors",
-                            on
-                              ? "bg-[#111318] font-semibold text-white"
-                              : n
-                                ? "bg-[#EFE7FA] font-semibold text-[#7C3AED] hover:bg-[#EFE7FA]/80"
-                                : "text-[var(--omni-ink)] hover:bg-white/70",
-                            k === todayKey && !on && "ring-1 ring-[#8D1FE4]/60"
-                          )}
-                        >
-                          {d}
-                          {n > 0 && (
-                            <span
-                              className={cn(
-                                "text-[9.5px] font-bold leading-none",
-                                on ? "text-white/90" : "text-[#8D1FE4]"
-                              )}
-                            >
-                              {n}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setRange({ kind: "month" })}
-                      className={cn(
-                        "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
-                        range.kind === "month"
-                          ? "omni-btn-dark"
-                          : "omni-pill text-[var(--omni-muted)] hover:text-[var(--omni-ink)]"
-                      )}
+                        <FolderPlus size={15} className="text-[#8D1FE4]" />
+                        <span>Add Campaign</span>
+                      </button>
+                    )}
+
+                    <Link
+                      href="/lead-list/sources"
+                      onClick={() => setOpenMenu(null)}
+                      className="mt-0.5 flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-[13.5px] font-semibold text-[var(--omni-ink)] transition hover:bg-black/5"
                     >
-                      Whole {MONTHS[m].slice(0, 3)} {y} · {monthCount}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRange({ kind: "all" })}
-                      className={cn(
-                        "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
-                        range.kind === "all"
-                          ? "omni-btn-dark"
-                          : "omni-pill text-[var(--omni-muted)] hover:text-[var(--omni-ink)]"
-                      )}
-                    >
-                      All · {filteredSourceLeads.length}
-                    </button>
+                      <Sheet size={15} className="text-[#8D1FE4]" />
+                      <span>Fetch from Sheets</span>
+                    </Link>
                   </div>
-                  <p className="mt-3 text-[11.5px] text-[var(--omni-muted)]">
-                    Number on a date = leads received that day.
-                  </p>
-                </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Compact 1-line Workflow Hint */}
+          <div className="flex items-center gap-1.5 px-1 text-[12.5px] text-[var(--omni-muted)]">
+            {selectedStage === "leads" && (
+              <>
+                <Users size={14} className="shrink-0 text-[#8D1FE4]" />
+                <span className="truncate">
+                  <b className="text-[var(--omni-ink)]">New enquiries:</b> Call the client from your phone, then update status.{" "}
+                  <b className="text-[var(--omni-ink)]">Contacted</b> moves them to <b className="text-[var(--omni-ink)]">Awareness</b>.
+                </span>
+              </>
+            )}
+            {selectedStage === "open" && (
+              <>
+                <Users size={14} className="shrink-0 text-emerald-600" />
+                <span className="truncate">
+                  <b className="text-[var(--omni-ink)]">Open pipeline:</b> All active enquiries in Leads, Awareness and Interested stages.
+                </span>
+              </>
+            )}
+            {selectedStage === "closed" && (
+              <>
+                <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
+                <span className="truncate">
+                  <b className="text-[var(--omni-ink)]">Closed enquiries:</b> Booked, completed and rejected enquiries.
+                </span>
+              </>
+            )}
+            {selectedStage === "awareness" && awarenessTab === "clients" && (
+              <>
+                <Megaphone size={14} className="shrink-0 text-[#8D1FE4]" />
+                <span className="truncate">
+                  <b className="text-[var(--omni-ink)]">Awareness:</b> Click <b className="text-[var(--omni-ink)]">Create Quotation</b> to build or upload quote PDF and set validity.
+                </span>
+              </>
+            )}
+            {selectedStage === "awareness" && awarenessTab === "quotation" && (
+              <>
+                <FileText size={14} className="shrink-0 text-[#8D1FE4]" />
+                <span className="truncate">
+                  <b className="text-[var(--omni-ink)]">Quotation requests:</b> Upload quotation PDF and mark <b className="text-[var(--omni-ink)]">Sent</b> to move to Interested.
+                </span>
+              </>
+            )}
+            {(selectedStage === "interested" ||
+              selectedStage === "waiting" ||
+              selectedStage === "interest") && (
+                <>
+                  <Clock size={14} className="shrink-0 text-amber-600" />
+                  <span className="truncate">
+                    <b className="text-[var(--omni-ink)]">Waiting for decision:</b> Set advance amount and mark <b className="text-[var(--omni-ink)]">Booking Confirmed</b> when confirmed.
+                  </span>
+                </>
               )}
-            </div>
-
-            {/* Search Box */}
-            <div className="relative min-w-[220px] flex-1">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--omni-muted)]"
-              />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search by client name, phone, occasion, campaign..."
-                className="h-[42px] w-full rounded-full border pl-10 pr-4 text-[13px] font-medium outline-none transition"
-              />
-            </div>
-
-            <div className="whitespace-nowrap text-[13px] font-medium text-[var(--omni-muted)]">
-              Showing <b className="font-mono font-semibold text-[var(--omni-ink)]">{list.length}</b>{" "}
-              {list.length === 1 ? "lead" : "leads"}
-            </div>
+            {selectedStage === "not_interest" && (
+              <>
+                <XCircle size={14} className="shrink-0 text-rose-500" />
+                <span className="truncate">
+                  <b className="text-[var(--omni-ink)]">Not interested / Rejected:</b> You can restore or move enquiries back anytime.
+                </span>
+              </>
+            )}
+            {(selectedStage === "booked" || selectedStage === "complete") && (
+              <>
+                <CalendarCheck size={14} className="shrink-0 text-[#0F766E]" />
+                <span className="truncate">
+                  <b className="text-[var(--omni-ink)]">Booked projects:</b> Manage crew, timeline and delivery in <b className="text-[var(--omni-ink)]">Projects</b>.
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -1339,51 +1726,117 @@ function LeadListContent() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left text-sm">
+              <table className="w-full min-w-[700px] text-center text-sm">
                 <thead>
                   <tr className="border-b border-[var(--omni-line)] bg-white/45 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--omni-muted)]">
-                    <th className="whitespace-nowrap px-5 py-3.5">NAME ⇅</th>
-                    {showCampaigns && (
-                      <th className="whitespace-nowrap px-4 py-3.5">CAMPAIGN</th>
-                    )}
-                    <th className="whitespace-nowrap px-4 py-3.5">EVENT</th>
-                    <th className="whitespace-nowrap px-4 py-3.5">DATES ⇅</th>
-                    <th className="whitespace-nowrap px-4 py-3.5">
-                      NEXT FOLLOW-UP
+                    <th className="whitespace-nowrap px-2.5 py-3 text-center">
+                      <div className="mx-auto w-[178px] text-left">NAME ⇅</div>
+                    </th>
+                    <th className="whitespace-nowrap px-2 py-3 text-center">EVENT</th>
+                    <th className="whitespace-nowrap px-2 py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleDateSort("event")}
+                        title={
+                          sortField === "event"
+                            ? dateSort === "old"
+                              ? "Event date: Ascending (Earliest first) — click for Descending"
+                              : "Event date: Descending (Latest first) — click for Ascending"
+                            : "Click to sort by Event date"
+                        }
+                        className={cn(
+                          "inline-flex items-center justify-center gap-1 uppercase tracking-[0.08em] transition hover:text-[#8D1FE4]",
+                          sortField === "event" ? "text-[var(--omni-ink)]" : "text-[var(--omni-muted)]"
+                        )}
+                      >
+                        <span>EVENT DATE</span>
+                        <span
+                          className={cn(
+                            "text-[12px]",
+                            sortField === "event" ? "text-[#8D1FE4]" : "opacity-60"
+                          )}
+                        >
+                          {sortField === "event" ? (dateSort === "old" ? "↑" : "↓") : "⇅"}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="whitespace-nowrap px-2 py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleDateSort("created")}
+                        title={
+                          sortField === "created"
+                            ? dateSort === "old"
+                              ? "Created date: Ascending (Oldest first) — click for Descending"
+                              : "Created date: Descending (Newest first) — click for Ascending"
+                            : "Click to sort by Created date"
+                        }
+                        className={cn(
+                          "inline-flex items-center justify-center gap-1 uppercase tracking-[0.08em] transition hover:text-[#8D1FE4]",
+                          sortField === "created" ? "text-[var(--omni-ink)]" : "text-[var(--omni-muted)]"
+                        )}
+                      >
+                        <span>CREATED DATE</span>
+                        <span
+                          className={cn(
+                            "text-[12px]",
+                            sortField === "created" ? "text-[#8D1FE4]" : "opacity-60"
+                          )}
+                        >
+                          {sortField === "created" ? (dateSort === "old" ? "↑" : "↓") : "⇅"}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="whitespace-nowrap px-2 py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleDateSort("followup")}
+                        title={
+                          sortField === "followup"
+                            ? dateSort === "old"
+                              ? "Next follow-up: Ascending (Earliest first) — click for Descending"
+                              : "Next follow-up: Descending (Latest first) — click for Ascending"
+                            : "Click to sort by Next Follow-up date"
+                        }
+                        className={cn(
+                          "inline-flex items-center justify-center gap-1 uppercase tracking-[0.08em] transition hover:text-[#8D1FE4]",
+                          sortField === "followup" ? "text-[var(--omni-ink)]" : "text-[var(--omni-muted)]"
+                        )}
+                      >
+                        <span>NEXT FOLLOW-UP</span>
+                        <span
+                          className={cn(
+                            "text-[12px]",
+                            sortField === "followup" ? "text-[#8D1FE4]" : "opacity-60"
+                          )}
+                        >
+                          {sortField === "followup" ? (dateSort === "old" ? "↑" : "↓") : "⇅"}
+                        </span>
+                      </button>
                     </th>
 
-                    {selectedStage === "awareness" ? (
-                      <th className="whitespace-nowrap px-4 py-3.5">QUOTATION</th>
-                    ) : selectedStage === "interest" ||
+                    {selectedStage === "interest" ||
                       selectedStage === "waiting" ||
                       selectedStage === "interested" ? (
-                      <>
-                        <th className="whitespace-nowrap px-4 py-3.5">QUOTATION</th>
-                        <th className="whitespace-nowrap px-4 py-3.5 text-right">
-                          ADVANCE
-                        </th>
-                      </>
+                      <th className="whitespace-nowrap px-2 py-3 text-center">
+                        ADVANCE
+                      </th>
                     ) : selectedStage === "not_interest" ? (
-                      <th className="whitespace-nowrap px-4 py-3.5">LOST REASON</th>
+                      <th className="whitespace-nowrap px-2 py-3 text-center">LOST REASON</th>
                     ) : selectedStage === "booked" ||
                       selectedStage === "complete" ? (
                       <>
-                        <th className="whitespace-nowrap px-4 py-3.5">
+                        <th className="whitespace-nowrap px-2 py-3 text-center">
                           LINKED PROJECT
                         </th>
-                        <th className="whitespace-nowrap px-4 py-3.5 text-right">
+                        <th className="whitespace-nowrap px-2 py-3 text-center">
                           ADVANCE RECEIVED
                         </th>
                       </>
-                    ) : (
-                      <>
-                        <th className="whitespace-nowrap px-4 py-3.5">QUOTATION</th>
-                        <th className="whitespace-nowrap px-4 py-3.5">SOURCE</th>
-                      </>
-                    )}
+                    ) : null}
 
-                    <th className="whitespace-nowrap px-4 py-3.5">STATUS ⇅</th>
-                    <th className="whitespace-nowrap px-5 py-3.5 text-right">
+                    <th className="whitespace-nowrap px-2 py-3 text-center">STATUS ⇅</th>
+                    <th className="whitespace-nowrap px-2.5 py-3 text-center">
                       ACTIONS
                     </th>
                   </tr>
@@ -1430,6 +1883,9 @@ function LeadListContent() {
                         ? qInfo.fileName
                         : undefined);
 
+                    const chipColors = sourceChipStyle(l.source || "Manual");
+                    const sourceLabel = sourceShortLabel(l.source || "Manual");
+
                     return (
                       <tr
                         key={l.id}
@@ -1439,92 +1895,54 @@ function LeadListContent() {
                           currentStageKey === "complete" && "bg-[#EFE7FA]/25"
                         )}
                       >
-                        {/* NAME (Omni Pastel Avatar Tile + Client Name + Priority Dot + Phone) */}
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-3">
-                            <CloudboardClientTile name={l.name} index={rowIdx} />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <Link
-                                  href={`/lead-list/${l.id}`}
-                                  className="truncate text-[13.5px] font-semibold text-[var(--omni-ink)] transition group-hover:text-[#8D1FE4] hover:underline"
+                        {/* NAME (Client Name + Phone + Highlighted Outlined Campaign Chip & Smaller Source Chip) */}
+                        <td className="px-2.5 py-3 text-center">
+                          <div className="mx-auto flex w-[178px] flex-col items-start gap-1 text-left">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditLead(l);
+                                setLeadModalOpen(true);
+                              }}
+                              className="w-full cursor-pointer truncate text-left text-[13.5px] font-semibold leading-tight text-[var(--omni-ink)] transition group-hover:text-[#8D1FE4] hover:underline"
+                            >
+                              {l.name}
+                            </button>
+                            <div className="flex items-center gap-1.5 text-[11.5px] leading-tight text-[var(--omni-muted)] tabular">
+                              <Phone size={11} className="shrink-0" />
+                              {l.phone ? (
+                                <a
+                                  href={`tel:${l.phone}`}
+                                  className="hover:text-[var(--omni-ink)] hover:underline"
                                 >
-                                  {l.name}
-                                </Link>
-                                <span
-                                  className={cn(
-                                    "h-2 w-2 shrink-0 rounded-full",
-                                    prio === "hot"
-                                      ? "bg-rose-500"
-                                      : prio === "warm"
-                                        ? "bg-amber-500"
-                                        : "bg-sky-500"
-                                  )}
-                                  title={`Priority: ${prio}`}
-                                />
-                              </div>
-                              <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[var(--omni-muted)] tabular">
-                                <Phone size={11} />
-                                {l.phone ? (
-                                  <a
-                                    href={`tel:${l.phone}`}
-                                    className="hover:text-[var(--omni-ink)] hover:underline"
-                                  >
-                                    {l.phone.replace(/^\+91\s?/, "")}
-                                  </a>
-                                ) : (
-                                  "—"
+                                  {`+91 ${l.phone.replace(/^\+?91[\s-]?/, "").trim()}`}
+                                </a>
+                              ) : (
+                                "—"
+                              )}
+                            </div>
+                            {/* Fixed Highlighted Outlined Campaign Chip & Smaller Source Chip */}
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                              {showCampaigns && (
+                                <span className="inline-flex h-[18px] items-center whitespace-nowrap rounded-full border border-teal-500/75 bg-teal-50/70 px-1.5 text-[9.5px] font-semibold text-teal-800">
+                                  {campName}
+                                </span>
+                              )}
+                              <span
+                                title={l.referredBy ? `Referred by ${l.referredBy}` : (l.source || "Manual")}
+                                className={cn(
+                                  "inline-flex h-[18px] items-center whitespace-nowrap rounded-full border px-1.5 text-[10px] font-semibold",
+                                  chipColors.pill
                                 )}
-                              </div>
+                              >
+                                {sourceLabel}
+                              </span>
                             </div>
                           </div>
                         </td>
 
-                        {/* CAMPAIGN */}
-                        {showCampaigns && (
-                          <td className="whitespace-nowrap px-4 py-3.5">
-                            <Menu
-                              align="left"
-                              width={240}
-                              trigger={(openMenu) => (
-                                <button
-                                  type="button"
-                                  onClick={openMenu}
-                                  className="omni-pill inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[var(--omni-ink)] transition hover:border-[#8D1FE4]/40"
-                                >
-                                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#8D1FE4]" />
-                                  <span className="whitespace-nowrap">{campName}</span>
-                                  <span className="shrink-0 text-[10px] text-[var(--omni-muted)]">
-                                    ▾
-                                  </span>
-                                </button>
-                              )}
-                            >
-                              {(close) => (
-                                <>
-                                  <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
-                                    Assign Campaign
-                                  </div>
-                                  {allCampaignNames.map((c) => (
-                                    <MenuItem
-                                      key={c}
-                                      checked={campName === c}
-                                      onClick={() => {
-                                        close();
-                                        setCampaign(l, c);
-                                      }}
-                                    >
-                                      {c}
-                                    </MenuItem>
-                                  ))}
-                                </>
-                              )}
-                            </Menu>
-                          </td>
-                        )}
-
                         {/* EVENT */}
-                        <td className="whitespace-nowrap px-4 py-3.5">
+                        <td className="whitespace-nowrap px-2 py-3 text-center">
                           <div className="text-[13px] font-semibold text-[var(--omni-ink)]">
                             {evName}
                           </div>
@@ -1533,9 +1951,9 @@ function LeadListContent() {
                           </div>
                         </td>
 
-                        {/* DATES */}
-                        <td className="whitespace-nowrap px-4 py-3.5">
-                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-xs font-medium text-[var(--omni-muted)]">
+                        {/* EVENT DATE */}
+                        <td className="whitespace-nowrap px-2 py-3 text-center">
+                          <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-mono text-xs font-medium text-[var(--omni-ink)]">
                             <CalendarDays
                               size={13}
                               className="shrink-0 text-[var(--omni-muted)]"
@@ -1544,9 +1962,16 @@ function LeadListContent() {
                           </div>
                         </td>
 
-                        {/* NEXT FOLLOW-UP */}
-                        <td className="px-4 py-3.5">
-                          <div className="omni-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[var(--omni-ink)] transition focus-within:border-[#8D1FE4]/40">
+                        {/* CREATED DATE */}
+                        <td className="whitespace-nowrap px-2 py-3 text-center">
+                          <span className="whitespace-nowrap font-mono text-xs font-medium text-[var(--omni-muted)]">
+                            {l.createdAt ? fmtDMY(l.createdAt) : "—"}
+                          </span>
+                        </td>
+
+                        {/* NEXT FOLLOW-UP (Read-only) */}
+                        <td className="whitespace-nowrap px-2 py-3 text-center">
+                          <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-mono text-xs font-medium text-[var(--omni-ink)]">
                             <Bell
                               size={13}
                               className={cn(
@@ -1554,156 +1979,106 @@ function LeadListContent() {
                                 nextFu ? "text-[#8D1FE4]" : "text-[var(--omni-muted)]"
                               )}
                             />
-                            <input
-                              type="date"
-                              value={nextFu ? nextFu.slice(0, 10) : ""}
-                              onChange={(e) =>
-                                updateLeadNextFollowUp(l, e.target.value)
-                              }
-                              className="h-6 cursor-pointer !border-0 !bg-transparent !shadow-none text-xs font-semibold text-[var(--omni-ink)] outline-none"
-                              title="Click to set or update Next Follow-up date"
-                            />
+                            <span className={!nextFu ? "text-[var(--omni-muted)]" : ""}>
+                              {nextFu ? fmtDMY(nextFu) : "—"}
+                            </span>
                           </div>
                         </td>
 
-                        {/* Stage-specific columns OR QUOTATION + SOURCE */}
-                        {selectedStage === "awareness" ? (
-                          <td className="whitespace-nowrap px-4 py-3.5">
-                            {quoteIdLabel ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFE7FA] px-3 py-1 font-mono text-xs font-semibold text-[#7C3AED]">
-                                <FileText size={12} />
-                                {quoteIdLabel}
-                              </span>
-                            ) : qInfo?.fileUrl ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#EFE7FA] px-3 py-1 text-xs font-semibold text-[#7C3AED]">
-                                <FileText size={13} />
-                                {qInfo.fileName ?? "Quotation"}
-                              </span>
-                            ) : (
-                              <Link
-                                href={`/projects/new?leadId=${l.id}&step=requirements&returnTo=${encodeURIComponent(
-                                  returnToUrl
-                                )}`}
-                                className="omni-pill inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-[var(--omni-ink)] transition hover:border-[#8D1FE4]/40"
-                              >
-                                <Plus size={12} />
-                                <span>Create Quotation</span>
-                              </Link>
-                            )}
-                          </td>
-                        ) : selectedStage === "interest" ||
+                        {/* Stage-specific columns (Quotation & Source columns removed) */}
+                        {selectedStage === "interest" ||
                           selectedStage === "waiting" ||
                           selectedStage === "interested" ? (
-                          <>
-                            <td className="whitespace-nowrap px-4 py-3.5">
-                              {quoteIdLabel ? (
-                                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFE7FA] px-3 py-1 font-mono text-xs font-semibold text-[#7C3AED]">
-                                  <FileText size={12} />
-                                  {quoteIdLabel}
-                                </span>
-                              ) : (
-                                <Link
-                                  href={`/projects/new?leadId=${l.id}&step=requirements&returnTo=${encodeURIComponent(
-                                    returnToUrl
-                                  )}`}
-                                  className="omni-pill inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-[var(--omni-ink)] transition hover:border-[#8D1FE4]/40"
-                                >
-                                  <Plus size={12} />
-                                  <span>Create Quotation</span>
-                                </Link>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                              {(() => {
-                                const qSplit = linkedQuote?.builder?.ms?.[0];
-                                const effAmt =
-                                  advInfo?.amount ??
-                                  linkedQuote?.builder?.advanceAmt ??
-                                  linkedQuote?.advance?.amount ??
-                                  0;
-                                const effTrigger =
-                                  advInfo?.trigger ?? qSplit?.trigger ?? "booking";
-                                const effDays = advInfo?.days ?? qSplit?.days ?? 0;
-                                const effStatus = advInfo?.status ?? "pending";
-                                const statusSuffix = ` · (${effStatus === "paid" ? "Paid" : "Pending"
-                                  })`;
-                                return (
-                                  <div className="inline-flex flex-col items-end gap-1">
-                                    <div className="inline-flex items-center gap-1.5">
-                                      <select
-                                        value={effTrigger}
-                                        onChange={(e) => {
-                                          if (e.target.value === "__set_amount__") {
-                                            openAdvanceModal(l);
-                                            return;
-                                          }
-                                          const nextTrig = e.target.value as
-                                            | "booking"
-                                            | "before_event"
-                                            | "after_event"
-                                            | "delivery";
-                                          updateLeadAdvance(l, {
-                                            amount: effAmt,
-                                            status: effStatus,
-                                            trigger: nextTrig,
-                                            days: effDays,
-                                          });
-                                          toast(
-                                            `Advance payment term updated for ${l.name}`
-                                          );
-                                        }}
-                                        className="h-8 rounded-full border px-3 text-xs font-semibold outline-none transition"
-                                      >
-                                        <option value="booking">
-                                          At Booking
-                                          {effTrigger === "booking"
-                                            ? statusSuffix
-                                            : ""}
-                                        </option>
-                                        <option value="before_event">
-                                          Before Event
-                                          {effTrigger === "before_event"
-                                            ? statusSuffix
-                                            : ""}
-                                        </option>
-                                        <option value="after_event">
-                                          After Event
-                                          {effTrigger === "after_event"
-                                            ? statusSuffix
-                                            : ""}
-                                        </option>
-                                        <option value="delivery">
-                                          On Delivery
-                                          {effTrigger === "delivery"
-                                            ? statusSuffix
-                                            : ""}
-                                        </option>
-                                        <option value="__set_amount__">
-                                          {effAmt
-                                            ? `Advance Amount: ${rupee(
-                                              effAmt
-                                            )} (+ Set advance amount...)`
-                                            : "+ Set advance amount..."}
-                                        </option>
-                                      </select>
-                                    </div>
-                                    {(effTrigger === "before_event" ||
-                                      effTrigger === "after_event") &&
-                                      effDays > 0 && (
-                                        <span className="text-[10.5px] text-[var(--omni-muted)]">
-                                          {effDays} day{effDays === 1 ? "" : "s"}{" "}
-                                          {effTrigger === "before_event"
-                                            ? "before event"
-                                            : "after event"}
-                                        </span>
-                                      )}
+                          <td className="whitespace-nowrap px-2 py-3 text-center">
+                            {(() => {
+                              const qSplit = linkedQuote?.builder?.ms?.[0];
+                              const effAmt =
+                                advInfo?.amount ??
+                                linkedQuote?.builder?.advanceAmt ??
+                                linkedQuote?.advance?.amount ??
+                                0;
+                              const effTrigger =
+                                advInfo?.trigger ?? qSplit?.trigger ?? "booking";
+                              const effDays = advInfo?.days ?? qSplit?.days ?? 0;
+                              const effStatus = advInfo?.status ?? "pending";
+                              const statusSuffix = ` · (${effStatus === "paid" ? "Paid" : "Pending"
+                                })`;
+                              return (
+                                <div className="inline-flex flex-col items-center gap-1">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <select
+                                      value={effTrigger}
+                                      onChange={(e) => {
+                                        if (e.target.value === "__set_amount__") {
+                                          openAdvanceModal(l);
+                                          return;
+                                        }
+                                        const nextTrig = e.target.value as
+                                          | "booking"
+                                          | "before_event"
+                                          | "after_event"
+                                          | "delivery";
+                                        updateLeadAdvance(l, {
+                                          amount: effAmt,
+                                          status: effStatus,
+                                          trigger: nextTrig,
+                                          days: effDays,
+                                        });
+                                        toast(
+                                          `Advance payment term updated for ${l.name}`
+                                        );
+                                      }}
+                                      className="h-8 rounded-full border px-3 text-xs font-semibold outline-none transition"
+                                    >
+                                      <option value="booking">
+                                        At Booking
+                                        {effTrigger === "booking"
+                                          ? statusSuffix
+                                          : ""}
+                                      </option>
+                                      <option value="before_event">
+                                        Before Event
+                                        {effTrigger === "before_event"
+                                          ? statusSuffix
+                                          : ""}
+                                      </option>
+                                      <option value="after_event">
+                                        After Event
+                                        {effTrigger === "after_event"
+                                          ? statusSuffix
+                                          : ""}
+                                      </option>
+                                      <option value="delivery">
+                                        On Delivery
+                                        {effTrigger === "delivery"
+                                          ? statusSuffix
+                                          : ""}
+                                      </option>
+                                      <option value="__set_amount__">
+                                        {effAmt
+                                          ? `Advance Amount: ${rupee(
+                                            effAmt
+                                          )} (+ Set advance amount...)`
+                                          : "+ Set advance amount..."}
+                                      </option>
+                                    </select>
                                   </div>
-                                );
-                              })()}
-                            </td>
-                          </>
+                                  {(effTrigger === "before_event" ||
+                                    effTrigger === "after_event") &&
+                                    effDays > 0 && (
+                                      <span className="text-[10.5px] text-[var(--omni-muted)]">
+                                        {effDays} day{effDays === 1 ? "" : "s"}{" "}
+                                        {effTrigger === "before_event"
+                                          ? "before event"
+                                          : "after event"}
+                                      </span>
+                                    )}
+                                </div>
+                              );
+                            })()}
+                          </td>
                         ) : selectedStage === "not_interest" ? (
-                          <td className="px-4 py-3.5">
+                          <td className="px-2 py-3 text-center">
                             <span className="text-xs text-[var(--omni-muted)]">
                               {l.lostReason || l.notes || "Client not interested"}
                             </span>
@@ -1711,7 +2086,7 @@ function LeadListContent() {
                         ) : selectedStage === "booked" ||
                           selectedStage === "complete" ? (
                           <>
-                            <td className="whitespace-nowrap px-4 py-3.5">
+                            <td className="whitespace-nowrap px-2 py-3 text-center">
                               {project ? (
                                 <Link
                                   href={`/projects/${project.id}`}
@@ -1726,7 +2101,7 @@ function LeadListContent() {
                                 </span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono">
+                            <td className="whitespace-nowrap px-2 py-3 text-center font-mono">
                               <span className="rounded-full bg-[#E3F7ED] px-3 py-1 text-xs font-semibold text-[#0F766E]">
                                 {advInfo?.amount
                                   ? `${rupee(advInfo.amount)} · ${advInfo.status === "paid" ? "Paid" : "Pending"
@@ -1737,75 +2112,33 @@ function LeadListContent() {
                               </span>
                             </td>
                           </>
-                        ) : (
-                          <>
-                            <td className="whitespace-nowrap px-4 py-3.5">
-                              {quoteIdLabel ? (
-                                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFE7FA] px-3 py-1 font-mono text-xs font-semibold text-[#7C3AED]">
-                                  <FileText size={12} />
-                                  {quoteIdLabel}
-                                </span>
-                              ) : (
-                                <Link
-                                  href={`/projects/new?leadId=${l.id}&step=requirements&returnTo=${encodeURIComponent(
-                                    returnToUrl
-                                  )}`}
-                                  className="omni-pill inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-[var(--omni-ink)] transition hover:border-[#8D1FE4]/40"
-                                >
-                                  <Plus size={12} />
-                                  <span>Create Quotation</span>
-                                </Link>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3.5">
-                              <span className="omni-pill inline-flex rounded-full px-3 py-1 text-[11.5px] font-semibold text-[var(--omni-muted)]">
-                                {l.referredBy || l.source || "Manual"}
-                              </span>
-                            </td>
-                          </>
-                        )}
+                        ) : null}
 
-                        {/* STATUS DROPDOWN */}
-                        <td className="px-4 py-3.5">
-                          <select
-                            value={curDetailStatus}
-                            onChange={(e) => {
-                              const nextSt = e.target.value as LeadDetailStatus;
-                              const mapped = mapDetailStatusToPipeline(
-                                nextSt,
-                                l.funnel
-                              );
-                              s.patch("leads", l.id, {
-                                detailStatus: nextSt,
-                                status: mapped.status,
-                                funnel: mapped.funnel,
-                              });
-                              if (linkedQuote) {
-                                if (
-                                  nextSt === "Booking Confirmed" ||
-                                  nextSt === "Completed"
-                                ) {
-                                  s.bookProposal(linkedQuote.id);
-                                } else if (linkedQuote.status === "booked") {
-                                  s.patch("proposals", linkedQuote.id, {
-                                    status: "sent",
-                                  });
-                                }
-                              }
-                              toast(`${l.name} status updated to ${nextSt}`);
-                            }}
-                            className="h-9 w-40 rounded-full border px-3 text-xs font-semibold outline-none transition"
+                        {/* STATUS (Read-only badge) */}
+                        <td className="whitespace-nowrap px-2 py-3 text-center">
+                          <span
+                            className={cn(
+                              "inline-flex items-center justify-center rounded-full border px-3 py-1 text-xs font-semibold",
+                              curDetailStatus === "Booking Confirmed" ||
+                                curDetailStatus === "Completed"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : curDetailStatus === "Lost" ||
+                                    curDetailStatus === "Cancelled"
+                                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                                  : curDetailStatus === "Quoted" ||
+                                      curDetailStatus === "In Discussion"
+                                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                                    : curDetailStatus === "Contacted"
+                                      ? "border-blue-200 bg-blue-50 text-blue-700"
+                                      : "border-purple-200 bg-purple-50 text-purple-700"
+                            )}
                           >
-                            {LEAD_DETAIL_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
+                            {curDetailStatus}
+                          </span>
                         </td>
 
                         {/* 3-DOTS ACTIONS MENU */}
-                        <td className="px-5 py-3.5 text-right">
+                        <td className="px-2.5 py-3 text-center">
                           <Menu
                             align="right"
                             width={215}
@@ -1822,16 +2155,6 @@ function LeadListContent() {
                           >
                             {(close) => (
                               <>
-                                <MenuItem
-                                  icon={<Eye size={14} />}
-                                  onClick={() => {
-                                    close();
-                                    router.push(`/lead-list/${l.id}`);
-                                  }}
-                                >
-                                  View Lead
-                                </MenuItem>
-
                                 <MenuItem
                                   icon={<Pencil size={14} />}
                                   onClick={() => {
@@ -1860,8 +2183,8 @@ function LeadListContent() {
                                           v2?.events && v2.events.length > 0
                                             ? v2.events
                                             : project?.events && project.events.length > 0
-                                            ? project.events
-                                            : linkedQuote.events.map((ev) => ({
+                                              ? project.events
+                                              : linkedQuote.events.map((ev) => ({
                                                 id: ev.id,
                                                 name: ev.name,
                                                 date: ev.date || "",
@@ -1884,7 +2207,7 @@ function LeadListContent() {
                                             TODAY,
                                           validUntil: addDays(
                                             linkedQuote.createdAt.slice(0, 10) ||
-                                              TODAY,
+                                            TODAY,
                                             linkedQuote.expiryDays || 14
                                           ),
                                           brand: s.brand,
@@ -2129,20 +2452,6 @@ function LeadListContent() {
                                     WhatsApp Client
                                   </MenuItem>
                                 )}
-
-                                <div className="my-1 border-t border-line" />
-
-                                <MenuItem
-                                  icon={
-                                    <Trash2 size={14} className="text-rose-600" />
-                                  }
-                                  onClick={() => {
-                                    close();
-                                    setDelLead(l);
-                                  }}
-                                >
-                                  Delete Lead
-                                </MenuItem>
                               </>
                             )}
                           </Menu>
