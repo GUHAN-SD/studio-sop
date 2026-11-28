@@ -11,11 +11,11 @@ import { Button, EmptyState, Modal, toast } from "@/components/ui";
 import { CrewSchedulingTab } from "@/components/project/booking-tabs/crew-scheduling-tab";
 import { PostProductionTab } from "@/components/project/booking-tabs/post-production-tab";
 import {
-  ProjectManagementNav,
   CloudboardProjectHeader,
   CloudboardPillTabs,
   CloudboardClientTile,
 } from "@/components/layout/project-management-nav";
+import { ProductionNav } from "@/components/layout/production-nav";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -119,7 +119,7 @@ export default function TaskManagerPage() {
       />
 
       <div className="space-y-5 px-5 pt-5 sm:px-8">
-        <ProjectManagementNav />
+        <ProductionNav />
 
         <div className="space-y-4 rounded-[24px] border border-[#E7D6C1] bg-white p-5 shadow-[0_14px_34px_-16px_rgba(28,13,6,0.08)]">
           <CloudboardPillTabs<Dept>

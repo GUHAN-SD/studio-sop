@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays,
+  CalendarCheck,
   BellRing,
   HardDriveUpload,
   Bell,
@@ -580,6 +581,7 @@ export function ProductionNav() {
       h.status === "received" ||
       h.status === "verified"
   ).length;
+  const openTasksCount = s.tasks.filter((t) => t.status !== "done").length;
 
   const tabs = [
     {
@@ -588,6 +590,13 @@ export function ProductionNav() {
       label: "Shoot calendar",
       count: upcomingShootsCount,
       icon: CalendarDays,
+    },
+    {
+      id: "task-manager",
+      href: "/task-manager",
+      label: "Task manager",
+      count: openTasksCount,
+      icon: CalendarCheck,
     },
     {
       id: "handover",

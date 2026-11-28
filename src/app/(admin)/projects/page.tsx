@@ -217,95 +217,80 @@ function ProjectsPage() {
         breadcrumbLabel="Projects"
         breadcrumbCount={list.length}
         icon={<FolderKanban size={15} />}
-        actions={
-          <button
-            type="button"
-            onClick={handleCreateNewProject}
-            className={CLOUDBOARD_BTN_PRIMARY}
-          >
-            <Plus size={15} />
-            <span>+ New Project</span>
-          </button>
-        }
       />
 
       {/* Main Padded Cloudboard Canvas */}
       <div className="space-y-5 px-5 pt-5 sm:px-8">
         <ProjectManagementNav />
 
-        {/* 2. Cloudboard Filter, Search & Smart Chips Card */}
-        <div className="space-y-4 rounded-[24px] border border-[#E7D6C1] bg-white p-5 shadow-[0_14px_34px_-16px_rgba(28,13,6,0.08)]">
+        {/* 2. Cloudboard Filter Dropdown, Search & New Project Toolbar */}
+        <div className="space-y-3.5 rounded-[24px] border border-[#E7D6C1] bg-white p-4 sm:p-5 shadow-[0_14px_34px_-16px_rgba(28,13,6,0.08)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <CloudboardPillTabs<Tab>
-              value={tab}
-              onChange={go}
-              tabs={[
-                {
-                  value: "active",
-                  label: "Active",
-                  icon: <FolderKanban size={15} />,
-                  count: active.length,
-                },
-                {
-                  value: "completed",
-                  label: "Completed",
-                  icon: <CheckCircle2 size={15} />,
-                  count: completedList.length,
-                },
-              ]}
-            />
+            <div className="flex flex-wrap items-center gap-3">
+              <CloudboardPillTabs<Tab>
+                value={tab}
+                onChange={go}
+                tabs={[
+                  {
+                    value: "active",
+                    label: "Active",
+                    icon: <FolderKanban size={15} />,
+                    count: active.length,
+                  },
+                  {
+                    value: "completed",
+                    label: "Completed",
+                    icon: <CheckCircle2 size={15} />,
+                    count: completedList.length,
+                  },
+                ]}
+              />
 
-            <div className="relative min-w-[250px] flex-1 sm:max-w-md">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E5340]"
-              />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search client or project number…"
-                className="h-[42px] w-full rounded-xl border border-[#E7D6C1] bg-[#FAF6F0] pl-10 pr-4 text-[13px] font-medium text-[#1C0D06] placeholder:text-[#6E5340] outline-none transition focus:border-[#C48A5A] focus:bg-white"
-              />
+              {tab === "active" && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#6E5340]">
+                    Filter:
+                  </span>
+                  <select
+                    aria-label="Filter projects"
+                    value={smart}
+                    onChange={(e) => setSmart(e.target.value as Smart)}
+                    className="h-[42px] cursor-pointer rounded-xl border border-[#E7D6C1] bg-[#FAF6F0] px-3.5 pr-8 text-[13px] font-bold text-[#1C0D06] outline-none transition hover:border-[#C48A5A] focus:border-[#C48A5A] focus:bg-white"
+                  >
+                    {smartChips.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {ch.label} ({ch.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2.5 sm:flex-initial">
+              <div className="relative min-w-[220px] flex-1 sm:w-[270px] sm:flex-initial">
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E5340]"
+                />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search client or project number…"
+                  className="h-[42px] w-full rounded-xl border border-[#E7D6C1] bg-[#FAF6F0] pl-10 pr-4 text-[13px] font-medium text-[#1C0D06] placeholder:text-[#6E5340] outline-none transition focus:border-[#C48A5A] focus:bg-white"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCreateNewProject}
+                className={cn(CLOUDBOARD_BTN_PRIMARY, "h-[42px] shrink-0 whitespace-nowrap")}
+              >
+                <Plus size={15} />
+                <span>New Project</span>
+              </button>
             </div>
           </div>
-
-          {tab === "active" && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-[#E7D6C1] pt-3.5">
-              <span className="mr-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#6E5340]">
-                Filter:
-              </span>
-              {smartChips.map((ch) => {
-                const isActive = smart === ch.id;
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => setSmart(ch.id)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all",
-                      isActive
-                        ? ch.id === "all"
-                          ? "border-transparent bg-gradient-to-r from-[#1C0D06] to-[#1C0D06] text-white shadow-[0_6px_16px_-4px_rgba(28,13,6,0.45)]"
-                          : "border-transparent bg-gradient-to-r from-[#C48A5A] to-[#6B4A3A] text-white shadow-[0_6px_16px_-4px_rgba(196,138,90,0.45)]"
-                        : "border-[#E7D6C1] bg-[#FAF6F0] text-[#4A3326] hover:border-[#C48A5A] hover:text-[#1C0D06]"
-                    )}
-                  >
-                    <span>{ch.label}</span>
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold tabular",
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-white text-[#4A3326]"
-                      )}
-                    >
-                      {ch.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
 
           {tab === "completed" && (
             <div className="flex items-start gap-2.5 rounded-2xl border border-[#E7D6C1] bg-[#FAF6F0] px-4 py-3 text-xs text-[#1C0D06]">

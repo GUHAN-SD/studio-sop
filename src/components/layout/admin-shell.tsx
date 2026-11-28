@@ -209,10 +209,6 @@ function CloudboardSidebar({
         label: "Project Management",
         href: "/projects",
         badge: activeBookingsCount || undefined,
-        children: [
-          { href: "/projects", label: "Projects", badge: activeBookingsCount || undefined },
-          { href: "/task-manager", label: "Task Manager", badge: openTasksCount || undefined },
-        ],
       },
       {
         id: "production",
@@ -221,6 +217,7 @@ function CloudboardSidebar({
         badge: pendingHandoversCount || undefined,
         children: [
           { href: "/calendar", label: "Calendar" },
+          { href: "/task-manager", label: "Task Manager", badge: openTasksCount || undefined },
           {
             href: "/handover",
             label: "Data Handover",
@@ -348,7 +345,7 @@ function CloudboardSidebar({
       href: "/projects",
       label: "Project Management",
       icon: FolderKanban,
-      active: ["/projects", "/task-manager"].some((p) => pathname.startsWith(p)),
+      active: pathname.startsWith("/projects"),
       show: !isLeadManager,
     },
     {
@@ -356,7 +353,7 @@ function CloudboardSidebar({
       href: "/calendar",
       label: "Production",
       icon: CalendarDays,
-      active: ["/calendar", "/handover"].some((p) =>
+      active: ["/calendar", "/task-manager", "/handover"].some((p) =>
         pathname.startsWith(p)
       ),
       badgeDot: pendingHandoversCount > 0,
@@ -438,9 +435,9 @@ function CloudboardSidebar({
       pathname.startsWith("/funnel")
     )
       return "Leads & Sales";
-    if (["/projects", "/task-manager"].some((p) => pathname.startsWith(p)))
+    if (pathname.startsWith("/projects"))
       return "Project Management";
-    if (["/handover", "/calendar"].some((p) => pathname.startsWith(p)))
+    if (["/handover", "/calendar", "/task-manager"].some((p) => pathname.startsWith(p)))
       return "Production";
     if (
       [
@@ -1073,7 +1070,7 @@ function FloatingIconSidebar({
       href: "/projects",
       label: "Project Management",
       icon: FolderKanban,
-      active: ["/projects", "/task-manager"].some((p) => pathname.startsWith(p)),
+      active: pathname.startsWith("/projects"),
       show: !isLeadManager,
     },
     {
@@ -1081,7 +1078,7 @@ function FloatingIconSidebar({
       href: "/calendar",
       label: "Production",
       icon: CalendarDays,
-      active: ["/calendar", "/handover"].some((p) =>
+      active: ["/calendar", "/task-manager", "/handover"].some((p) =>
         pathname.startsWith(p)
       ),
       badgeDot: pendingHandoversCount > 0,
@@ -1291,10 +1288,8 @@ function FloatingBottomDock({ expanded }: { expanded: boolean }) {
     const onLeads = ["/lead-list", "/proposals", "/funnel", "/sales-reports"].some(
       (p) => pathname.startsWith(p)
     );
-    const onProjects = ["/projects", "/task-manager"].some((p) =>
-      pathname.startsWith(p)
-    );
-    const onProduction = ["/calendar", "/handover"].some((p) =>
+    const onProjects = pathname.startsWith("/projects");
+    const onProduction = ["/calendar", "/task-manager", "/handover"].some((p) =>
       pathname.startsWith(p)
     );
     const onPost = pathname.startsWith("/post-production");
@@ -1323,13 +1318,13 @@ function FloatingBottomDock({ expanded }: { expanded: boolean }) {
     if (onProjects) {
       return [
         { label: "Projects", href: "/projects", active: pathname.startsWith("/projects") },
-        { label: "Tasks", href: "/task-manager", active: pathname.startsWith("/task-manager") },
       ];
     }
     if (onProduction) {
       return [
         { label: "Overview", href: "/dashboard", active: pathname === "/dashboard" },
         { label: "Calendar", href: "/calendar", active: pathname.startsWith("/calendar") },
+        { label: "Tasks", href: "/task-manager", active: pathname.startsWith("/task-manager") },
         { label: "Handover", href: "/handover", active: pathname.startsWith("/handover") },
       ];
     }
